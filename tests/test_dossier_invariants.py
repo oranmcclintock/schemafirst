@@ -264,27 +264,17 @@ def test_canonical_url_rejects_non_http_schemes_or_falls_back_safely(
 # =============================================================================
 
 
-def test_manpage_paper_and_ink_tokens_and_dark_theme(tmp_path: Path) -> None:
-    """Rendered HTML <style> must define OKLCH tokens, tabular-nums, .dark theme, and #theme-toggle."""
+def test_minimal_css_dossier_styling(tmp_path: Path) -> None:
+    """Rendered HTML <style> must use bare-minimum inline CSS with --brand-accent."""
     out_html = tmp_path / "tokens_dossier.html"
     reportgen.generate_dossier(_minimal_profile(), str(out_html))
     html = out_html.read_text(encoding="utf-8")
     styles = _extract_style_blocks(html)
 
     assert styles, "Expected inline <style> block in rendered HTML"
-
-    for token in ("--background", "--foreground", "--border", "--muted"):
-        assert re.search(
-            rf"{re.escape(token)}\s*:\s*oklch\(",
-            styles,
-            flags=re.IGNORECASE,
-        ), f"Missing OKLCH definition for {token} in <style>"
-
-    assert "tabular-nums" in styles, "Missing tabular-nums in <style>"
-    assert re.search(r"\.dark\b", styles), "Missing .dark (Dark Ink) theme selector in <style>"
-    assert 'id="theme-toggle"' in html or "id='theme-toggle'" in html, (
-        "Missing #theme-toggle control in rendered HTML"
-    )
+    assert "--brand-accent:" in styles, "Missing --brand-accent in <style>"
+    assert "border-collapse: collapse" in styles, "Expected plain table styling in <style>"
+    assert len(styles.splitlines()) <= 60, "Expected bare-minimum CSS (<= 60 lines)"
 
 
 def test_typography_minimum_12px_floor(tmp_path: Path) -> None:

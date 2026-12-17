@@ -1,16 +1,16 @@
 # SchemaFirst (`schemafirst`)
 
-`schemafirst` (v2.3.0) is a free, open-source, read-only pre-migration profiler and dbt staging generator for SQLite and PostgreSQL databases. It scans legacy schemas before a migration starts, scores readiness across four defect categories, and writes a static HTML dossier, a JSON evidence file, a dbt staging project (`dbt_project.yml` + `models/staging/`), and dialect-aware diagnostic SQL queries.
+`schemafirst` (v2.3.0) is an open-source, read-only pre-migration profiler and dbt staging generator for SQLite and PostgreSQL. It inspects legacy schemas before a migration, scores readiness across four defect categories, and outputs a static HTML dossier, a JSON evidence file, a dbt staging project (`dbt_project.yml` + `models/staging/`), and dialect-aware diagnostic SQL.
 
-**Live Demo Dossier:** [https://schemafirst.parkanore.com](https://schemafirst.parkanore.com) | **dbt Staging Project & Diagnostic SQL:** [`demo_dossier/generated_dbt/`](demo_dossier/generated_dbt/)
+Live demo dossier: [https://schemafirst.parkanore.com](https://schemafirst.parkanore.com) | Generated dbt & diagnostic SQL: [`demo_dossier/generated_dbt/`](demo_dossier/generated_dbt/)
 
-Need a Pre-Migration Cutover Kit? Email a redacted `profile.json` to `audit@parkanore.com` for a free 10-min async teardown.
+Want a second pair of eyes on a migration? Email a redacted `profile.json` to `audit@parkanore.com` for a free 10-minute async teardown (Pre-Migration Cutover Kit).
 
 ## Core invariants
 
 The tool runs locally with no network calls and no external SaaS dependencies. It connects to target databases in read-only mode and never alters source tables, rows, or schemas.
 
-All generated outputs follow a Zero-PII contract. `profile.json`, the HTML dossier, and the compiled SQL files record only counts, rates, column metadata, and rule IDs. Raw cell values, sample orphan keys, and partial PII masks are never written to disk.
+All outputs follow a Zero-PII contract. `profile.json`, the HTML dossier, and the generated SQL files record only counts, rates, column metadata, and rule IDs. Raw cell values, sample orphan keys, and partial PII masks are never written to disk.
 
 ## Installation
 
@@ -37,7 +37,7 @@ schemafirst seed-demo
 schemafirst audit --db sqlite:///demo_legacy_council.db --out-dir ./demo_dossier
 ```
 
-The command writes the following files inside `./demo_dossier`:
+This writes five outputs into `./demo_dossier`:
 
 - `profile.json`: machine-readable audit evidence, readiness score, and topological load order
 - `migration_readiness_report.html`: self-contained HTML dossier that opens offline in any browser
@@ -59,7 +59,7 @@ Generated PostgreSQL diagnostic queries use POSIX word boundaries (`\y`) for reg
 
 ## Branding and custom rules
 
-Teams can white-label the HTML dossier and customize detection rules without modifying Python code.
+You can white-label the HTML dossier and adjust detection rules without touching Python.
 
 ### White-label dossier branding
 
