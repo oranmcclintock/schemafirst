@@ -271,8 +271,8 @@ models:
 
 
           - relationships:
-              to: ref('stg_case_correspondence')
-              field: "handled_by_code"
+              to: ref('stg_staff')
+              field: "staff_code"
               config:
                 store_failures: true
 
@@ -418,8 +418,8 @@ models:
 
 
           - relationships:
-              to: ref('stg_case_correspondence')
-              field: "handled_by_code"
+              to: ref('stg_staff')
+              field: "staff_code"
               config:
                 store_failures: true
 

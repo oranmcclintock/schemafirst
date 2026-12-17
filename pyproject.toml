@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "schemafirst"
-version = "2.0.0"
+version = "2.3.0"
 description = "SchemaFirst: Read-only schema auditor, shadow FK inference, and dbt compiler"
 authors = [{ name = "Oran McClintock" }]
 readme = "README.md"

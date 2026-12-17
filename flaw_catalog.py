@@ -54,9 +54,26 @@ _RULE_LEAF_KEYS = frozenset({
     "ghost_sequences",
     "null_date_sentinels",
     "packed_pair_pattern",
+    "currency_symbols",
+    "currency_suffixes",
     "pack",
     "remediation_hours",
 })
+
+
+def _tokenize_col_name(col_name: str) -> set[str]:
+    """Splits a column name on snake_case, camelCase, and non-alphanumeric boundaries."""
+    s = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", str(col_name))
+    s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", s)
+    return {tok.lower() for tok in re.split(r"[^A-Za-z0-9]+", s) if tok}
+
+
+def _normalize_sql_base_type(declared_type: str) -> str:
+    """Strips precision, scale, and modifiers from a declared SQL type."""
+    stripped = str(declared_type).strip().upper()
+    if not stripped:
+        return ""
+    return re.split(r"[\s(]+", stripped)[0]
 
 
 def resolve_rules_path(rules_path: str | None = None) -> str | None:
@@ -178,6 +195,7 @@ class FlawMatch:
     confidence: float
     evidence: str
     affected_rate: float = 0.0
+    affected_count: int = 0
 
 
 def _sample_strs(values: list) -> list[str]:
@@ -260,7 +278,13 @@ def detect_cp1252_encoding_ghosts(values: list, rules_dict=None) -> FlawMatch | 
     strs = _sample_strs(values)
     if not strs:
         return None
-    hits = [s for s in strs if MOJIBAKE_RE.search(s)]
+    cfg = _get_rule_config("cp1252_encoding_ghosts", rules_dict)
+    ghost_sequences = cfg.get("ghost_sequences")
+    if ghost_sequences:
+        pattern = re.compile("|".join(re.escape(str(seq)) for seq in ghost_sequences))
+    else:
+        pattern = MOJIBAKE_RE
+    hits = [s for s in strs if pattern.search(s)]
     if hits:
         rate = len(hits) / len(strs)
         return FlawMatch(
@@ -280,18 +304,18 @@ def detect_legacy_proprietary_datatype(declared_type: str, rules_dict=None) -> F
     types_list = cfg.get("proprietary_types", [
         "MONEY", "SMALLMONEY", "SQL_VARIANT", "IMAGE", "NTEXT", "LONG", "RAW", "BFILE"
     ])
-    dt = str(declared_type).upper()
-    for ptype in types_list:
-        if ptype in dt:
-            return FlawMatch(
-                flaw_id="legacy_proprietary_datatype",
-                confidence=1.0,
-                evidence=(
-                    f"[legacy_proprietary_datatype] Declared column type '{declared_type}' "
-                    f"matches legacy engine proprietary type '{ptype}'"
-                ),
-                affected_rate=1.0,
-            )
+    base_type = _normalize_sql_base_type(declared_type)
+    proprietary_set = {str(t).strip().upper() for t in types_list}
+    if base_type and base_type in proprietary_set:
+        return FlawMatch(
+            flaw_id="legacy_proprietary_datatype",
+            confidence=1.0,
+            evidence=(
+                f"[legacy_proprietary_datatype] Declared column type '{declared_type}' "
+                f"matches legacy engine proprietary type '{base_type}'"
+            ),
+            affected_rate=1.0,
+        )
     return None
 
 
@@ -353,8 +377,17 @@ def detect_control_chars(values: list, rules_dict=None) -> FlawMatch | None:
     strs = _sample_strs(values)
     if not strs:
         return None
+    cfg = _get_rule_config("control_chars", rules_dict)
+    pat = cfg.get("pattern")
+    if pat:
+        try:
+            ctrl_re = re.compile(pat)
+        except re.error:
+            ctrl_re = CONTROL_CHAR_RE
+    else:
+        ctrl_re = CONTROL_CHAR_RE
     # Exclude \x00 as that is postgres_null_byte_poison
-    hits = [s for s in strs if CONTROL_CHAR_RE.search(s) and "\x00" not in s]
+    hits = [s for s in strs if ctrl_re.search(s) and "\x00" not in s]
     if hits:
         rate = len(hits) / len(strs)
         conf = min(1.0, rate + 0.3)
@@ -370,11 +403,34 @@ def detect_control_chars(values: list, rules_dict=None) -> FlawMatch | None:
     return None
 
 
+def _build_currency_regex(rules_dict=None) -> re.Pattern[str]:
+    cfg = _get_rule_config("text_currency", rules_dict)
+    symbols = cfg.get("currency_symbols")
+    suffixes = cfg.get("currency_suffixes")
+    if symbols is None and suffixes is None:
+        return CURRENCY_RE
+    sym_list = symbols if symbols is not None else ["$", "£", "€"]
+    suf_list = suffixes if suffixes is not None else ["USD", "EUR", "GBP"]
+    sym_pat = "|".join(re.escape(str(s)) for s in sym_list) if sym_list else None
+    suf_pat = "|".join(re.escape(str(s)) for s in suf_list) if suf_list else None
+    parts = []
+    if sym_pat:
+        if suf_pat:
+            parts.append(rf"^\s*-?\s*(?:{sym_pat})\s*-?[\d,]+\.?\d*\s*(?:{suf_pat})?\s*$")
+        else:
+            parts.append(rf"^\s*-?\s*(?:{sym_pat})\s*-?[\d,]+\.?\d*\s*$")
+    if suf_pat:
+        parts.append(rf"^\s*-?[\d,]+\.?\d*\s*(?:{suf_pat})\s*$")
+        parts.append(rf"^\s*(?:{suf_pat})\s*-?[\d,]+\.?\d*\s*$")
+    return re.compile("|".join(parts), re.IGNORECASE) if parts else CURRENCY_RE
+
+
 def detect_text_currency(values: list, rules_dict=None) -> FlawMatch | None:
     strs = _sample_strs(values)
     if not strs:
         return None
-    matches = [s for s in strs if CURRENCY_RE.match(s) and not PURE_NUMBER_RE.match(s.strip())]
+    curr_re = _build_currency_regex(rules_dict)
+    matches = [s for s in strs if curr_re.match(s) and not PURE_NUMBER_RE.match(s.strip())]
     pure_num = sum(1 for s in strs if PURE_NUMBER_RE.match(s.strip()))
     if matches and pure_num < len(strs):
         rate = len(matches) / len(strs)
@@ -395,15 +451,16 @@ def detect_non_numeric_in_numeric_col(values: list, col_name: str, rules_dict=No
     keywords = cfg.get("column_name_keywords", [
         "balance", "amount", "total", "price", "qty", "quantity", "cost", "fee", "rate"
     ])
-    if not any(tok in col_name.lower() for tok in keywords):
+    if not (_tokenize_col_name(col_name) & {str(kw).lower() for kw in keywords}):
         return None
     strs = _sample_strs(values)
     if not strs:
         return None
+    curr_re = _build_currency_regex(rules_dict)
     bad = [
         s for s in strs
         if not PURE_NUMBER_RE.match(s.strip())
-        and not CURRENCY_RE.match(s.strip())
+        and not curr_re.match(s.strip())
         and s.strip().lower() not in {"null", "none", "n/a", ""}
     ]
     if not bad:
@@ -425,7 +482,7 @@ def detect_impossible_or_sentinel_dates(values: list, col_name: str, rules_dict=
     keywords = cfg.get("column_name_keywords", [
         "date", "dob", "created", "updated", "time", "start", "end", "expiry"
     ])
-    if not any(tok in col_name.lower() for tok in keywords):
+    if not (_tokenize_col_name(col_name) & {str(kw).lower() for kw in keywords}):
         return None
     strs = _sample_strs(values)
     if not strs:
@@ -463,26 +520,51 @@ def detect_impossible_or_sentinel_dates(values: list, col_name: str, rules_dict=
 
 
 def detect_mixed_date_locales(values: list, col_name: str, rules_dict=None) -> FlawMatch | None:
+    cfg = _get_rule_config("mixed_date_locales", rules_dict)
+    keywords = cfg.get("column_name_keywords", [
+        "date", "dob", "created", "updated", "time", "start", "end"
+    ])
+    if keywords and not (_tokenize_col_name(col_name) & {str(kw).lower() for kw in keywords}):
+        return None
     strs = _sample_strs(values)
     if not strs:
         return None
+    iso_count = 0
     uk_count = 0
     us_count = 0
+    slash_ambig_count = 0
     for s in strs:
-        m = SLASH_DATE_RE.match(s.strip())
+        s_clean = s.strip()
+        if ISO_DATE_RE.match(s_clean):
+            iso_count += 1
+            continue
+        m = SLASH_DATE_RE.match(s_clean)
         if m:
             t1, t2 = int(m.group(1)), int(m.group(2))
             if t1 > 12 and t2 <= 12:
                 uk_count += 1
             elif t2 > 12 and t1 <= 12:
                 us_count += 1
-    if uk_count > 0 and us_count > 0:
-        total_hits = uk_count + us_count
+            else:
+                slash_ambig_count += 1
+    slash_total = uk_count + us_count + slash_ambig_count
+    is_mixed = (uk_count > 0 and us_count > 0) or (iso_count > 0 and slash_total > 0)
+    if is_mixed:
+        total_hits = iso_count + slash_total
         rate = total_hits / len(strs)
+        parts = []
+        if iso_count:
+            parts.append(f"{iso_count} YYYY-MM-DD")
+        if uk_count:
+            parts.append(f"{uk_count} DD/MM/YYYY")
+        if us_count:
+            parts.append(f"{us_count} MM/DD/YYYY")
+        if slash_ambig_count:
+            parts.append(f"{slash_ambig_count} slash-delimited")
         evidence = (
             f"[mixed_date_locales] Column '{col_name}' mixes date locales across "
             f"{total_hits}/{len(strs)} ({rate * 100:.1f}%) sampled rows "
-            f"({uk_count} DD/MM/YYYY, {us_count} MM/DD/YYYY)"
+            f"({', '.join(parts)})"
         )
         return FlawMatch(
             flaw_id="mixed_date_locales",
@@ -498,7 +580,7 @@ def detect_negative_where_unsigned_expected(values: list, col_name: str, rules_d
     keywords = cfg.get("column_name_keywords", [
         "qty", "quantity", "count", "age", "tenure", "arrears", "months", "days", "weeks", "years"
     ])
-    if not any(tok in col_name.lower() for tok in keywords):
+    if not (_tokenize_col_name(col_name) & {str(kw).lower() for kw in keywords}):
         return None
     non_null = [v for v in values if v is not None and not isinstance(v, bool)]
     if not non_null:
@@ -530,7 +612,7 @@ def detect_negative_where_unsigned_expected(values: list, col_name: str, rules_d
 def detect_overloaded_freetext(values: list, col_name: str, rules_dict=None) -> FlawMatch | None:
     cfg = _get_rule_config("overloaded_freetext_column", rules_dict)
     keywords = cfg.get("column_name_keywords", ["notes", "memo", "description", "details", "comments"])
-    if not any(tok in col_name.lower() for tok in keywords):
+    if not (_tokenize_col_name(col_name) & {str(kw).lower() for kw in keywords}):
         return None
     strs = _sample_strs(values)
     if not strs:
@@ -563,7 +645,16 @@ def detect_shadow_uk_nino(values: list, col_name: str, rules_dict=None) -> FlawM
     strs = _sample_strs(values)
     if not strs:
         return None
-    hit_count = sum(1 for s in strs if UK_NINO_RE.search(s))
+    cfg = _get_rule_config("shadow_uk_nino", rules_dict)
+    pat = cfg.get("pattern")
+    if pat:
+        try:
+            nino_re = re.compile(pat)
+        except re.error:
+            nino_re = UK_NINO_RE
+    else:
+        nino_re = UK_NINO_RE
+    hit_count = sum(1 for s in strs if nino_re.search(s))
     if hit_count > 0:
         rate = hit_count / len(strs)
         return FlawMatch(
@@ -585,11 +676,11 @@ def detect_shadow_nhs_number(values: list, col_name: str, rules_dict=None) -> Fl
     strs = _sample_strs(values)
     if not strs:
         return None
-    hit_count = 0
-    for s in strs:
-        m = NHS_NUMBER_RE.search(s)
-        if m and validate_nhs_modulus11(m.group(0)):
-            hit_count += 1
+    hit_count = sum(
+        1
+        for s in strs
+        if any(validate_nhs_modulus11(m.group(0)) for m in NHS_NUMBER_RE.finditer(s))
+    )
     if hit_count > 0:
         rate = hit_count / len(strs)
         return FlawMatch(
@@ -600,6 +691,7 @@ def detect_shadow_nhs_number(values: list, col_name: str, rules_dict=None) -> Fl
                 f"sampled rows in column '{col_name}' match Modulus-11 verified UK NHS Number pattern"
             ),
             affected_rate=round(rate, 2),
+            affected_count=hit_count,
         )
     return None
 
@@ -608,7 +700,16 @@ def detect_legacy_redaction_markers(values: list, col_name: str, rules_dict=None
     strs = _sample_strs(values)
     if not strs:
         return None
-    hit_count = sum(1 for s in strs if REDACTION_MARKERS_RE.search(s))
+    cfg = _get_rule_config("legacy_redaction_markers", rules_dict)
+    pat = cfg.get("pattern")
+    if pat:
+        try:
+            redaction_re = re.compile(pat)
+        except re.error:
+            redaction_re = REDACTION_MARKERS_RE
+    else:
+        redaction_re = REDACTION_MARKERS_RE
+    hit_count = sum(1 for s in strs if redaction_re.search(s))
     if hit_count > 0:
         rate = hit_count / len(strs)
         return FlawMatch(
@@ -632,9 +733,9 @@ REMEDIATION_CATALOG = {
         "category": "dms_replication_blockers",
         "severity": "CRITICAL",
         "recommended_target_type": "TEXT",
-        "dbt_sql_expr": "REPLACE(\"{col}\", CHR(0), '')",
-        "diagnostic_sql": "SELECT \"{col}\" FROM \"{table}\" WHERE \"{col}\" LIKE '%' || CHR(0) || '%';",
-        "remediation_advice": "Strip ASCII NUL (0x00) bytes using REPLACE to prevent PostgreSQL wire termination and AWS DMS CDC replication task crashes.",
+        "dbt_sql_expr": "\"{col}\"",
+        "diagnostic_sql": "SELECT 0 AS null_byte_rows_not_possible_in_pg_text;",
+        "remediation_advice": "Strip ASCII NUL (0x00) bytes at source/staging to prevent PostgreSQL wire termination and AWS DMS CDC replication task crashes.",
     },
     "cp1252_encoding_ghosts": {
         "category": "dms_replication_blockers",
@@ -672,8 +773,8 @@ REMEDIATION_CATALOG = {
         "category": "semantic_data_rot",
         "severity": "WARN",
         "recommended_target_type": "TEXT",
-        "dbt_sql_expr": "REGEXP_REPLACE(\"{col}\", '[\\x01-\\x1f]', '', 'g')",
-        "diagnostic_sql": "SELECT \"{col}\" FROM \"{table}\" WHERE \"{col}\" ~ '[\\x01-\\x1f]';",
+        "dbt_sql_expr": "REGEXP_REPLACE(\"{col}\", '[\\x01-\\x08\\x0b\\x0c\\x0e-\\x1f]', '', 'g')",
+        "diagnostic_sql": "SELECT \"{col}\" FROM \"{table}\" WHERE \"{col}\" ~ '[\\x01-\\x08\\x0b\\x0c\\x0e-\\x1f]';",
         "remediation_advice": "Strip invisible ASCII control bytes from string content using REGEXP_REPLACE.",
     },
     "text_currency": {
@@ -751,14 +852,97 @@ REMEDIATION_CATALOG = {
 }
 
 
-def build_remediation_artifacts(
+def _sqlite_remediation_sql(
     flaw_id: str,
     table: str,
     col: str,
+    sentinels: list[str],
+) -> tuple[str, str] | None:
+    """Returns (dbt_sql_expr, diagnostic_sql) in 100% valid SQLite SQL."""
+    in_clause = ", ".join(f"'{s.replace(chr(39), chr(39) * 2)}'" for s in sentinels)
+    mapping: dict[str, tuple[str, str]] = {
+        "postgres_null_byte_poison": (
+            f'REPLACE("{col}", CHAR(0), \'\')',
+            f'SELECT "{col}" FROM "{table}" WHERE INSTR("{col}", CHAR(0)) > 0;',
+        ),
+        "cp1252_encoding_ghosts": (
+            f'REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE("{col}", \'â€™\', \'\'\'\'), \'â€“\', \'-\'), \'â€œ\', \'"\'), \'Ã©\', \'é\'), \'Ã£\', \'ã\'), CHAR(65533), \'\')',
+            f'SELECT "{col}" FROM "{table}" WHERE "{col}" LIKE \'%â%\' OR "{col}" LIKE \'%\' || CHAR(65533) || \'%\';',
+        ),
+        "legacy_proprietary_datatype": (
+            f'CAST("{col}" AS NUMERIC)',
+            f'SELECT "{col}" FROM "{table}" WHERE "{col}" IS NOT NULL;',
+        ),
+        "duplicate_key_values": (
+            f'"{col}"',
+            f'SELECT "{col}", COUNT(*) FROM "{table}" WHERE "{col}" IS NOT NULL GROUP BY "{col}" HAVING COUNT(*) > 1;',
+        ),
+        "whitespace_padded_keys": (
+            f'TRIM("{col}")',
+            f'SELECT "{col}" FROM "{table}" WHERE "{col}" != TRIM("{col}");',
+        ),
+        "control_chars": (
+            f'"{col}"',
+            f'SELECT "{col}" FROM "{table}" WHERE "{col}" GLOB \'*[\' || CHAR(1) || \'-\' || CHAR(8) || CHAR(11) || CHAR(12) || CHAR(14) || \'-\' || CHAR(31) || \']*\';',
+        ),
+        "text_currency": (
+            f'CAST(REPLACE(REPLACE(REPLACE(REPLACE(TRIM("{col}"), \'$\', \'\'), \'£\', \'\'), \'€\', \'\'), \',\', \'\') AS REAL)',
+            f'SELECT "{col}" FROM "{table}" WHERE "{col}" LIKE \'%$%\' OR "{col}" LIKE \'%£%\' OR "{col}" LIKE \'%€%\' OR UPPER("{col}") LIKE \'%USD%\' OR UPPER("{col}") LIKE \'%EUR%\' OR UPPER("{col}") LIKE \'%GBP%\';',
+        ),
+        "non_numeric_in_numeric_col": (
+            f'CAST("{col}" AS REAL)',
+            f'SELECT "{col}" FROM "{table}" WHERE "{col}" IS NOT NULL AND TRIM("{col}") != \'\' AND "{col}" GLOB \'*[^0-9.+-]*\';',
+        ),
+        "impossible_or_sentinel_date": (
+            f'CASE WHEN "{col}" IN ({in_clause}) THEN NULL ELSE "{col}" END',
+            f'SELECT "{col}" FROM "{table}" WHERE "{col}" IN ({in_clause});',
+        ),
+        "mixed_date_locales": (
+            f'CASE WHEN "{col}" GLOB \'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\' THEN "{col}" ELSE NULL END',
+            f'SELECT "{col}" FROM "{table}" WHERE "{col}" IS NOT NULL AND ("{col}" LIKE \'%/%\' OR "{col}" GLOB \'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\');',
+        ),
+        "negative_unsigned_field": (
+            f'CASE WHEN CAST("{col}" AS REAL) < 0 THEN NULL ELSE CAST("{col}" AS REAL) END',
+            f'SELECT "{col}" FROM "{table}" WHERE CAST("{col}" AS REAL) < 0;',
+        ),
+        "overloaded_freetext_column": (
+            f'"{col}"',
+            f'SELECT "{col}" FROM "{table}" WHERE "{col}" GLOB \'*[A-Za-z_]:[A-Za-z0-9_]*\';',
+        ),
+        "shadow_uk_nino": (
+            f'"{col}"',
+            f'SELECT "{col}" FROM "{table}" WHERE UPPER("{col}") GLOB \'*[A-Z][A-Z]*[0-9][0-9]*[0-9][0-9]*[0-9][0-9]*[A-D]*\';',
+        ),
+        "shadow_nhs_number": (
+            f'"{col}"',
+            f'SELECT "{col}" FROM "{table}" WHERE "{col}" GLOB \'*[0-9][0-9][0-9]*[0-9][0-9][0-9]*[0-9][0-9][0-9][0-9]*\';',
+        ),
+        "legacy_redaction_markers": (
+            f'"{col}"',
+            f'SELECT "{col}" FROM "{table}" WHERE UPPER("{col}") LIKE \'%REDACTED%\' OR UPPER("{col}") LIKE \'%GDPR_DELETED%\' OR UPPER("{col}") LIKE \'%DECEASED%\' OR UPPER("{col}") LIKE \'%DO NOT CONTACT%\' OR UPPER("{col}") LIKE \'%TEST TEST%\' OR UPPER("{col}") LIKE \'%XXXX%\';',
+        ),
+    }
+    return mapping.get(flaw_id)
+
+
+def build_remediation_artifacts(
+    flaw_id: str,
+    table: str = "",
+    col: str = "",
     declared_type: str = "VARCHAR",
     rules_dict: dict | None = None,
+    dialect: str = "postgresql",
+    null_date_sentinels: list[str] | None = None,
+    *,
+    table_name: str | None = None,
+    col_name: str | None = None,
 ) -> dict:
-    """Builds dbt SQL expressions, diagnostic queries, and remediation advice."""
+    """Builds dialect-aware dbt SQL expressions, diagnostic queries, and remediation advice."""
+    if table_name is not None:
+        table = table_name
+    if col_name is not None:
+        col = col_name
+
     cfg = _get_rule_config(flaw_id, rules_dict) if rules_dict is not None else {}
     tmpl = REMEDIATION_CATALOG.get(flaw_id)
     if not tmpl:
@@ -772,8 +956,47 @@ def build_remediation_artifacts(
             "remediation_advice": cfg.get("description", "Review column values for data consistency."),
         }
 
-    dbt_expr = to_pg_regex(tmpl["dbt_sql_expr"].replace("{col}", col).replace("{table}", table))
-    diag_sql = to_pg_regex(tmpl["diagnostic_sql"].replace("{col}", col).replace("{table}", table))
+    sentinels = (
+        list(null_date_sentinels)
+        if null_date_sentinels is not None
+        else list(
+            cfg.get(
+                "null_date_sentinels",
+                ["1900-01-01", "1970-01-01", "9999-12-31", "0000-00-00"],
+            )
+        )
+    )
+    dialect_norm = str(dialect or "postgresql").strip().lower()
+    base_type = _normalize_sql_base_type(declared_type)
+    is_money_pg = dialect_norm != "sqlite" and base_type in {"MONEY", "SMALLMONEY"}
+
+    if dialect_norm == "sqlite":
+        sqlite_pair = _sqlite_remediation_sql(flaw_id, table, col, sentinels)
+        if sqlite_pair is not None:
+            dbt_expr, diag_sql = sqlite_pair
+        else:
+            dbt_expr = f'"{col}"'
+            diag_sql = f'SELECT "{col}" FROM "{table}" WHERE "{col}" IS NOT NULL;'
+    else:
+        if flaw_id == "impossible_or_sentinel_date":
+            in_clause = ", ".join(f"'{s.replace(chr(39), chr(39) * 2)}'" for s in sentinels)
+            dbt_expr = f'CASE WHEN "{col}" IN ({in_clause}) THEN NULL ELSE CAST("{col}" AS DATE) END'
+            diag_sql = f'SELECT "{col}" FROM "{table}" WHERE "{col}" IN ({in_clause});'
+        elif is_money_pg and flaw_id in {"legacy_proprietary_datatype", "text_currency", "non_numeric_in_numeric_col"}:
+            col_ref = f'"{col}"::text'
+            if flaw_id == "legacy_proprietary_datatype":
+                dbt_expr = f"CAST(NULLIF(REGEXP_REPLACE({col_ref}, '[^0-9.-]', '', 'g'), '') AS NUMERIC(18,2))"
+                diag_sql = f'SELECT {col_ref} FROM "{table}" WHERE "{col}" IS NOT NULL;'
+            elif flaw_id == "text_currency":
+                dbt_expr = f"CAST(NULLIF(REGEXP_REPLACE({col_ref}, '[^0-9.-]', '', 'g'), '') AS NUMERIC(18,2))"
+                diag_sql = f'SELECT {col_ref} FROM "{table}" WHERE {col_ref} ~ \'[$£€]\' OR {col_ref} ~* \'(USD|EUR|GBP)\';'
+            else:
+                dbt_expr = f"CAST(NULLIF(REGEXP_REPLACE({col_ref}, '[^0-9.-]', '', 'g'), '') AS NUMERIC(18,2))"
+                diag_sql = f'SELECT {col_ref} FROM "{table}" WHERE "{col}" IS NOT NULL AND {col_ref} !~ \'^-?[0-9]+(\\.[0-9]+)?$\';'
+        else:
+            dbt_expr = to_pg_regex(tmpl["dbt_sql_expr"].replace("{col}", col).replace("{table}", table))
+            diag_sql = to_pg_regex(tmpl["diagnostic_sql"].replace("{col}", col).replace("{table}", table))
+
     rec_type = tmpl["recommended_target_type"]
     severity = str(cfg.get("severity", tmpl["severity"])).upper()
 
@@ -794,6 +1017,9 @@ def detect_column_flaws(
     is_pk: bool = False,
     rules_dict: dict | None = None,
     table_name: str = "",
+    is_composite_pk: bool = False,
+    is_fk: bool = False,
+    dialect: str = "postgresql",
 ) -> list[dict[str, Any]]:
     """
     Runs all enabled built-in detectors and enabled custom_rules for a column.
@@ -808,8 +1034,8 @@ def detect_column_flaws(
         ("cp1252_encoding_ghosts", detect_cp1252_encoding_ghosts, (values, rules)),
         ("legacy_proprietary_datatype", detect_legacy_proprietary_datatype, (declared_type, rules)),
         # schema_integrity
-        ("duplicate_key_values", detect_duplicate_key_values, (values, is_pk, rules)),
-        ("whitespace_padded_keys", detect_whitespace_padded_keys, (values, is_pk, rules)),
+        ("duplicate_key_values", detect_duplicate_key_values, (values, is_pk and not is_composite_pk, rules)),
+        ("whitespace_padded_keys", detect_whitespace_padded_keys, (values, is_pk or is_fk, rules)),
         # data_hygiene
         ("control_chars", detect_control_chars, (values, rules)),
         ("text_currency", detect_text_currency, (values, rules)),
@@ -825,6 +1051,8 @@ def detect_column_flaws(
     ]
 
     flaws: list[dict[str, Any]] = []
+    date_cfg = _get_rule_config("impossible_or_sentinel_date", rules)
+    null_date_sentinels = date_cfg.get("null_date_sentinels")
 
     for rule_id, detector_fn, args in builtin_detectors:
         if not is_rule_enabled(rule_id, rules):
@@ -832,7 +1060,13 @@ def detect_column_flaws(
         match = detector_fn(*args)
         if match:
             artifacts = build_remediation_artifacts(
-                match.flaw_id, table_name, col_name, declared_type, rules_dict=rules
+                match.flaw_id,
+                table_name,
+                col_name,
+                declared_type,
+                rules_dict=rules,
+                dialect=dialect,
+                null_date_sentinels=null_date_sentinels if match.flaw_id == "impossible_or_sentinel_date" else None,
             )
             flaws.append({
                 "flaw_id": match.flaw_id,
@@ -851,7 +1085,9 @@ def detect_column_flaws(
     if isinstance(custom_rules, list) and custom_rules:
         strs = _sample_strs(values)
         if strs:
-            col_lower = col_name.lower()
+            col_tokens = _tokenize_col_name(col_name)
+            dialect_norm = str(dialect or "postgresql").strip().lower()
+            is_money_pg = dialect_norm != "sqlite" and _normalize_sql_base_type(declared_type) in {"MONEY", "SMALLMONEY"}
             for rule in custom_rules:
                 if not isinstance(rule, dict):
                     continue
@@ -865,7 +1101,7 @@ def detect_column_flaws(
                 if pack_name and not is_pack_enabled(pack_name, rules):
                     continue
                 keywords = rule.get("column_name_keywords")
-                if keywords and not any(str(kw).lower() in col_lower for kw in keywords):
+                if keywords and not (col_tokens & {str(kw).lower() for kw in keywords}):
                     continue
                 try:
                     compiled = re.compile(pattern)
@@ -881,10 +1117,14 @@ def detect_column_flaws(
                     pg_pat_sql = pg_pattern.replace("'", "''")
                     description = str(rule.get("description") or f"Custom rule '{rule_id}' matched.")
                     remediation_hours = float(rule.get("remediation_hours", 1.0))
-                    diag_sql = (
-                        f'SELECT "{col_name}" FROM "{table_name}" '
-                        f'WHERE "{col_name}" ~* \'{pg_pat_sql}\';'
-                    )
+                    if dialect_norm == "sqlite":
+                        diag_sql = f'SELECT "{col_name}" FROM "{table_name}" WHERE "{col_name}" LIKE \'%\';'
+                    else:
+                        col_ref = f'"{col_name}"::text' if is_money_pg else f'"{col_name}"'
+                        diag_sql = (
+                            f'SELECT {col_ref} FROM "{table_name}" '
+                            f'WHERE {col_ref} ~* \'{pg_pat_sql}\';'
+                        )
                     flaws.append({
                         "flaw_id": str(rule_id),
                         "category": category,

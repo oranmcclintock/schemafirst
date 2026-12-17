@@ -725,6 +725,22 @@
       <div class="callout">
         Read-only scan. Counts, rates, and rule IDs only; no raw cell values or partial masks are written to this file. Run the generated <code>diagnostics/*_audit.sql</code> queries locally inside the source network to inspect matching rows.
       </div>
+      {% set sampled_tables = [] %}
+      {% for tname, tmeta in tables.items() %}
+        {% if tmeta.is_sampled %}
+          {% set _ = sampled_tables.append(tname) %}
+        {% endif %}
+      {% endfor %}
+      {% if metadata.sample_limit or sampled_tables %}
+      <div class="callout">
+        <strong>Sampling coverage:</strong>
+        {% if sampled_tables %}
+          {{ sampled_tables | length }} of {{ tables | length }} table(s) were sampled{% if metadata.sample_limit %} (limit: <code>{{ metadata.sample_limit }}</code> rows/table){% endif %}; counts and rates reflect sampled rows.
+        {% else %}
+          Configured with a <code>{{ metadata.sample_limit }}</code>-row sampling limit per table; all profiled tables fit within the full-scan threshold.
+        {% endif %}
+      </div>
+      {% endif %}
 
       <!-- 1. Replication & Encoding -->
       <h2 id="sec-dms">1. Replication &amp; encoding</h2>
@@ -760,7 +776,7 @@
               <td><code>{{ item.blocker.blocker_id }}</code></td>
               <td>{% if item.blocker.column %}<code>{{ item.blocker.column }}</code>{% else %}&mdash;{% endif %}</td>
               <td>
-                {{ item.blocker.description }}
+                {{ item.blocker.description }}{% if item.blocker.affected_rate is defined and item.blocker.affected_rate is not none %} (<code>{{ "%.1f%%" | format(item.blocker.affected_rate * 100) }}</code> affected){% endif %}
                 {% if item.blocker.blocker_id == "missing_primary_key_for_cdc" %}
                   <div class="flaw-meta">AWS DMS cannot apply UPDATE/DELETE CDC events without a primary key.</div>
                 {% elif item.blocker.blocker_id == "postgres_null_byte_poison" %}
@@ -993,7 +1009,7 @@
                               <span class="status-dot dot-{{ f.severity }}" aria-hidden="true"></span>
                               {{ f.severity | lower }}
                             </span>
-                            <code>{{ f.flaw_id }}</code>
+                            <code>{{ f.flaw_id }}</code>{% if f.affected_rate is defined and f.affected_rate is not none %} &middot; <code>{{ "%.1f%%" | format(f.affected_rate * 100) }}</code> affected{% endif %}
                             <div class="flaw-meta">{{ f.evidence }}</div>
                             <div class="flaw-sql">dbt: <code>{{ f.dbt_sql_expr }}</code></div>
                             {% if f.diagnostic_sql %}

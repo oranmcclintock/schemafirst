@@ -1,0 +1,5 @@
+name: 'schemafirst_staging'
+version: '2.3.0'
+config-version: 2
+profile: 'schemafirst'
+model-paths: ["models"]

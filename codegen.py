@@ -1,7 +1,7 @@
 """
 codegen.py
 ==========
-Deterministic dbt & Diagnostic SQL Compiler (v2.0).
+Deterministic dbt & Diagnostic SQL Compiler (v2.3.0).
 Reads profile.json and compiles:
   1. Sanitized dbt staging models with multi-flaw nested expression chaining:
      generated_dbt/models/staging/stg_{table}.sql
@@ -9,6 +9,8 @@ Reads profile.json and compiles:
      generated_dbt/models/staging/src_legacy.yml
   3. Diagnostic SQL queries for DBA triage and row quarantine:
      generated_dbt/diagnostics/{table}_audit.sql
+  4. Minimal dbt_project.yml manifest:
+     generated_dbt/dbt_project.yml
 """
 from __future__ import annotations
 
@@ -18,6 +20,17 @@ import sys
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader
+
+DEFAULT_NULL_DATE_SENTINELS: list[str] = [
+    "1900-01-01",
+    "1970-01-01",
+    "9999-12-31",
+    "0000-00-00",
+]
+
+_TEXT_TYPE_PREFIXES = ("TEXT", "VARCHAR", "CHAR", "CHARACTER", "NVARCHAR", "NCHAR", "STRING", "CLOB")
+_MONEY_TYPES = ("MONEY", "SMALLMONEY")
+_SQLITE_CONTROL_CHAR_CODES = [c for c in range(1, 32) if c not in (9, 10, 13)]
 
 
 def resolve_templates_dir() -> str:
@@ -42,7 +55,168 @@ def flaw_signature(table_profile: dict[str, Any]) -> str:
     return ",".join(ids) if ids else "clean"
 
 
-def compile_column_sql(col_name: str, col_meta: dict) -> tuple[str, str, str]:
+def _is_text_type(sql_type: str) -> bool:
+    upper = (sql_type or "").upper().strip()
+    return any(upper.startswith(prefix) for prefix in _TEXT_TYPE_PREFIXES)
+
+
+def _is_money_type(sql_type: str) -> bool:
+    return (sql_type or "").upper().strip() in _MONEY_TYPES
+
+
+def _resolve_sentinels(flaws: list[dict[str, Any]], null_date_sentinels: list[str] | None) -> list[str]:
+    if null_date_sentinels:
+        return list(null_date_sentinels)
+    for f in flaws:
+        meta_sentinels = f.get("null_date_sentinels")
+        if meta_sentinels:
+            return list(meta_sentinels)
+    return list(DEFAULT_NULL_DATE_SENTINELS)
+
+
+def _format_sql_string_list(values: list[str]) -> str:
+    escaped = [v.replace("'", "''") for v in values]
+    return ", ".join(f"'{v}'" for v in escaped)
+
+
+def _pg_calendar_valid_expr(y: str, m: str, d: str) -> str:
+    """Returns a PostgreSQL boolean expression verifying (y, m, d) is a real calendar date."""
+    return (
+        f"({m} BETWEEN 1 AND 12 AND {d} >= 1 AND ("
+        f"({m} IN (1, 3, 5, 7, 8, 10, 12) AND {d} <= 31) OR "
+        f"({m} IN (4, 6, 9, 11) AND {d} <= 30) OR "
+        f"({m} = 2 AND {d} <= CASE WHEN ({y} % 4 = 0 AND {y} % 100 != 0) OR ({y} % 400 = 0) THEN 29 ELSE 28 END)"
+        f"))"
+    )
+
+
+def _sqlite_calendar_valid_expr(y: str, m: str, d: str) -> str:
+    """Returns a SQLite boolean expression verifying (y, m, d) is a real calendar date."""
+    return (
+        f"({m} BETWEEN 1 AND 12 AND {d} >= 1 AND ("
+        f"({m} IN (1, 3, 5, 7, 8, 10, 12) AND {d} <= 31) OR "
+        f"({m} IN (4, 6, 9, 11) AND {d} <= 30) OR "
+        f"({m} = 2 AND {d} <= CASE WHEN ({y} % 4 = 0 AND {y} % 100 != 0) OR ({y} % 400 = 0) THEN 29 ELSE 28 END)"
+        f"))"
+    )
+
+
+def _compile_column_sql_sqlite(
+    col_name: str,
+    col_meta: dict[str, Any],
+    flaws: list[dict[str, Any]],
+    null_date_sentinels: list[str] | None,
+) -> tuple[str, str, str]:
+    """SQLite-safe column compiler: never emits CHR(), ~, ~*, !~, or 4-arg REGEXP_REPLACE."""
+    quoted_col = f'"{col_name}"'
+    declared_type = col_meta.get("declared_type") or col_meta.get("type") or "TEXT"
+    recommended_type = col_meta.get("recommended_target_type", declared_type)
+    flaw_ids = {f["flaw_id"] for f in flaws}
+    ordered_flaw_names = [f["flaw_id"] for f in flaws]
+    expr = quoted_col
+    coerced_to_numeric = False
+
+    # STAGE 1: TEXT -> TEXT Sanitizers (SQLite-safe)
+    if "postgres_null_byte_poison" in flaw_ids:
+        expr = f"REPLACE({expr}, CHAR(0), '')"
+
+    if "control_chars" in flaw_ids:
+        for code in _SQLITE_CONTROL_CHAR_CODES:
+            expr = f"REPLACE({expr}, CHAR({code}), '')"
+
+    if "cp1252_encoding_ghosts" in flaw_ids:
+        expr = (
+            f"REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE({expr}, "
+            f"'â€™', ''''), 'â€“', '-'), 'â€œ', '\"'), 'Ã©', 'é'), 'Ã£', 'ã'), CHAR(65533), '')"
+        )
+
+    if "whitespace_padded_keys" in flaw_ids:
+        expr = f"TRIM({expr})"
+
+    if "legacy_redaction_markers" in flaw_ids:
+        expr = (
+            f"CASE WHEN UPPER(TRIM({expr})) IN ("
+            f"'REDACTED', 'GDPR_DELETED', 'DECEASED', 'DO NOT CONTACT', 'TEST TEST', 'XXXX', 'XXXXX', 'XXXXXX'"
+            f") THEN '' ELSE {expr} END"
+        )
+
+    if "shadow_uk_nino" in flaw_ids:
+        expr = (
+            f"CASE WHEN {expr} GLOB '*[A-Za-z][A-Za-z][0-9][0-9][0-9][0-9][0-9][0-9][A-Da-d]*' "
+            f"THEN '[REDACTED_NINO]' ELSE {expr} END"
+        )
+
+    if "shadow_nhs_number" in flaw_ids:
+        expr = (
+            f"CASE WHEN {expr} GLOB '*[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*' "
+            f"OR {expr} GLOB '*[0-9][0-9][0-9] [0-9][0-9][0-9] [0-9][0-9][0-9][0-9]*' "
+            f"THEN '[REDACTED_NHS]' ELSE {expr} END"
+        )
+
+    # STAGE 2: Terminal Type Coercion
+    if "mixed_date_locales" in flaw_ids or "impossible_or_sentinel_date" in flaw_ids:
+        sentinels = _resolve_sentinels(flaws, null_date_sentinels)
+        sentinel_sql = _format_sql_string_list(sentinels)
+        iso_valid = _sqlite_calendar_valid_expr(
+            f"CAST(SUBSTR({expr}, 1, 4) AS INTEGER)",
+            f"CAST(SUBSTR({expr}, 6, 2) AS INTEGER)",
+            f"CAST(SUBSTR({expr}, 9, 2) AS INTEGER)",
+        )
+        uk_valid = _sqlite_calendar_valid_expr(
+            f"CAST(SUBSTR({expr}, 7, 4) AS INTEGER)",
+            f"CAST(SUBSTR({expr}, 4, 2) AS INTEGER)",
+            f"CAST(SUBSTR({expr}, 1, 2) AS INTEGER)",
+        )
+        expr = (
+            f"CASE "
+            f"WHEN {expr} IN ({sentinel_sql}) THEN NULL "
+            f"WHEN {expr} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' THEN "
+            f"CASE WHEN {iso_valid} THEN {expr} ELSE NULL END "
+            f"WHEN {expr} GLOB '[0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9]' THEN "
+            f"CASE WHEN {uk_valid} THEN SUBSTR({expr}, 7, 4) || '-' || SUBSTR({expr}, 4, 2) || '-' || SUBSTR({expr}, 1, 2) ELSE NULL END "
+            f"ELSE NULL END"
+        )
+        recommended_type = "DATE"
+
+    elif "text_currency" in flaw_ids or "non_numeric_in_numeric_col" in flaw_ids:
+        cleaned = (
+            f"REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM({expr}), "
+            f"'£', ''), '$', ''), '€', ''), ',', ''), ' ', '')"
+        )
+        expr = (
+            f"CASE WHEN {cleaned} != '' AND {cleaned} NOT GLOB '*[^0-9.-]*' "
+            f"AND {cleaned} NOT IN ('-', '.', '-.') "
+            f"THEN CAST({cleaned} AS NUMERIC) ELSE NULL END"
+        )
+        recommended_type = "NUMERIC(18,2)"
+        coerced_to_numeric = True
+
+    elif "legacy_proprietary_datatype" in flaw_ids:
+        expr = f"CAST({expr} AS NUMERIC)"
+        recommended_type = "NUMERIC(18,4)"
+        coerced_to_numeric = True
+
+    # STAGE 3: Post-Coercion Domain Range Guards
+    if "negative_unsigned_field" in flaw_ids:
+        if _is_text_type(declared_type) and not coerced_to_numeric:
+            expr = (
+                f"CASE WHEN {expr} != '' AND {expr} NOT GLOB '*[^0-9.-]*' "
+                f"AND {expr} NOT IN ('-', '.', '-.') AND CAST({expr} AS NUMERIC) < 0 "
+                f"THEN NULL ELSE {expr} END"
+            )
+        else:
+            expr = f"CASE WHEN {expr} < 0 THEN NULL ELSE {expr} END"
+
+    comment = f"Sanitized: {', '.join(ordered_flaw_names)} -> {recommended_type}"
+    return expr, recommended_type, comment
+
+
+def compile_column_sql(
+    col_name: str,
+    col_meta: dict[str, Any],
+    dialect: str = "postgresql",
+    null_date_sentinels: list[str] | None = None,
+) -> tuple[str, str, str]:
     """
     Returns (sql_expression, target_sql_type, inline_comment).
     Guarantees type safety:
@@ -52,38 +226,56 @@ def compile_column_sql(col_name: str, col_meta: dict) -> tuple[str, str, str]:
     """
     quoted_col = f'"{col_name}"'
     flaws = col_meta.get("flaws", [])
-    declared_type = col_meta.get("declared_type", "TEXT")
+    declared_type = col_meta.get("declared_type") or col_meta.get("type") or "TEXT"
     recommended_type = col_meta.get("recommended_target_type", declared_type)
 
     if not flaws:
         return quoted_col, recommended_type, f"Direct pass-through ({declared_type})"
 
+    if (dialect or "postgresql").lower() == "sqlite":
+        return _compile_column_sql_sqlite(col_name, col_meta, flaws, null_date_sentinels)
+
     flaw_ids = {f["flaw_id"] for f in flaws}
     ordered_flaw_names = [f["flaw_id"] for f in flaws]
+    is_money = _is_money_type(declared_type)
     expr = quoted_col
+    cast_to_text = False
+    coerced_to_numeric = False
+
+    def _ensure_text(current_expr: str) -> str:
+        nonlocal cast_to_text
+        if is_money and not cast_to_text:
+            cast_to_text = True
+            return f"({current_expr})::text"
+        return current_expr
 
     # ------------------------------------------------------------------
     # STAGE 1: TEXT -> TEXT Sanitizers (Always returns TEXT)
     # ------------------------------------------------------------------
-    if "postgres_null_byte_poison" in flaw_ids:
-        expr = f"REPLACE({expr}, CHR(0), '')"
+    # postgres_null_byte_poison: pass-through in Postgres (CHR(0) is illegal in PG UTF-8)
+    # Null bytes must be stripped upstream prior to COPY / DMS ingestion.
 
     if "control_chars" in flaw_ids:
+        expr = _ensure_text(expr)
         expr = f"REGEXP_REPLACE({expr}, '[\\x01-\\x08\\x0b\\x0c\\x0e-\\x1f]', '', 'g')"
 
     if "cp1252_encoding_ghosts" in flaw_ids:
+        expr = _ensure_text(expr)
         expr = (
             f"REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE({expr}, "
             f"'â€™', ''''), 'â€“', '-'), 'â€œ', '\"'), 'Ã©', 'é'), 'Ã£', 'ã'), CHR(65533), '')"
         )
 
     if "whitespace_padded_keys" in flaw_ids:
+        expr = _ensure_text(expr)
         expr = f"TRIM({expr})"
 
     if "legacy_redaction_markers" in flaw_ids:
+        expr = _ensure_text(expr)
         expr = f"REGEXP_REPLACE({expr}, '(?i)\\y(REDACTED|GDPR_DELETED|DECEASED|DO NOT CONTACT|TEST TEST|XXXX+)\\y', '', 'g')"
 
     if "shadow_uk_nino" in flaw_ids:
+        expr = _ensure_text(expr)
         expr = (
             f"REGEXP_REPLACE({expr}, "
             f"'(?i)\\y(?:QQ|(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-ZQ][A-CEGHJ-NPR-TW-ZQ])\\s*\\d{{2}}\\s*\\d{{2}}\\s*\\d{{2}}\\s*[A-D]\\y', "
@@ -91,57 +283,97 @@ def compile_column_sql(col_name: str, col_meta: dict) -> tuple[str, str, str]:
         )
 
     if "shadow_nhs_number" in flaw_ids:
+        expr = _ensure_text(expr)
         expr = f"REGEXP_REPLACE({expr}, '\\y\\d{{3}}\\s?\\d{{3}}\\s?\\d{{4}}\\y', '[REDACTED_NHS]', 'g')"
 
     # ------------------------------------------------------------------
     # STAGE 2: Terminal Type Coercion (TEXT -> DATE or TEXT -> NUMERIC)
     # ------------------------------------------------------------------
     # 2A: Date Coercion (Merged if both sentinel and mixed locales fire)
-    if "mixed_date_locales" in flaw_ids and "impossible_or_sentinel_date" in flaw_ids:
+    if "mixed_date_locales" in flaw_ids or "impossible_or_sentinel_date" in flaw_ids:
+        expr = _ensure_text(expr)
+        sentinels = _resolve_sentinels(flaws, null_date_sentinels)
+        sentinel_sql = _format_sql_string_list(sentinels)
+        iso_valid = _pg_calendar_valid_expr(
+            f"CAST(SUBSTRING({expr} FROM 1 FOR 4) AS INTEGER)",
+            f"CAST(SUBSTRING({expr} FROM 6 FOR 2) AS INTEGER)",
+            f"CAST(SUBSTRING({expr} FROM 9 FOR 2) AS INTEGER)",
+        )
+        uk_valid = _pg_calendar_valid_expr(
+            f"CAST(SUBSTRING({expr} FROM 7 FOR 4) AS INTEGER)",
+            f"CAST(SUBSTRING({expr} FROM 4 FOR 2) AS INTEGER)",
+            f"CAST(SUBSTRING({expr} FROM 1 FOR 2) AS INTEGER)",
+        )
         expr = (
             f"CASE "
-            f"WHEN {expr} IN ('1900-01-01', '1970-01-01', '9999-12-31', '0000-00-00') THEN NULL "
-            f"WHEN {expr} ~ '^\\d{{4}}-\\d{{2}}-\\d{{2}}$' THEN CAST({expr} AS DATE) "
+            f"WHEN {expr} IN ({sentinel_sql}) THEN NULL "
+            f"WHEN {expr} ~ '^\\d{{4}}-\\d{{2}}-\\d{{2}}$' THEN "
+            f"CASE WHEN {iso_valid} THEN CAST({expr} AS DATE) ELSE NULL END "
+            f"WHEN {expr} ~ '^\\d{{2}}/\\d{{2}}/\\d{{4}}$' THEN "
+            f"CASE WHEN {uk_valid} THEN TO_DATE({expr}, 'DD/MM/YYYY') ELSE NULL END "
             f"ELSE NULL END"
-        )
-        recommended_type = "DATE"
-    elif "mixed_date_locales" in flaw_ids:
-        expr = f"CASE WHEN {expr} ~ '^\\d{{4}}-\\d{{2}}-\\d{{2}}$' THEN CAST({expr} AS DATE) ELSE NULL END"
-        recommended_type = "DATE"
-    elif "impossible_or_sentinel_date" in flaw_ids:
-        expr = (
-            f"CASE WHEN {expr} IN ('1900-01-01', '1970-01-01', '9999-12-31', '0000-00-00') "
-            f"THEN NULL ELSE CAST({expr} AS DATE) END"
         )
         recommended_type = "DATE"
 
     # 2B: Numeric / Currency Coercion (Single unified cast even if both fire)
     elif "text_currency" in flaw_ids or "non_numeric_in_numeric_col" in flaw_ids:
-        expr = f"CAST(NULLIF(REGEXP_REPLACE({expr}, '[^0-9.-]', '', 'g'), '') AS NUMERIC(18,2))"
+        if is_money and not cast_to_text:
+            expr = f"({expr})::numeric(18,2)"
+        else:
+            expr = _ensure_text(expr)
+            cleaned = f"REGEXP_REPLACE({expr}, '[^0-9.-]', '', 'g')"
+            expr = (
+                f"CASE WHEN {cleaned} ~ '^-?[0-9]+(\\.[0-9]+)?$' "
+                f"THEN CAST({cleaned} AS NUMERIC(18,2)) ELSE NULL END"
+            )
         recommended_type = "NUMERIC(18,2)"
+        coerced_to_numeric = True
 
     elif "legacy_proprietary_datatype" in flaw_ids:
-        expr = f"CAST({expr} AS NUMERIC(18,4))"
-        recommended_type = "NUMERIC(18,4)"
+        if is_money and not cast_to_text:
+            expr = f"({expr})::numeric(18,2)"
+            recommended_type = "NUMERIC(18,2)"
+        else:
+            expr = f"CAST({expr} AS NUMERIC(18,4))"
+            recommended_type = "NUMERIC(18,4)"
+        coerced_to_numeric = True
 
     # ------------------------------------------------------------------
     # STAGE 3: Post-Coercion Domain Range Guards
     # ------------------------------------------------------------------
     if "negative_unsigned_field" in flaw_ids:
-        expr = f"CASE WHEN {expr} < 0 THEN NULL ELSE {expr} END"
+        if _is_text_type(declared_type) and not coerced_to_numeric:
+            expr = (
+                f"CASE WHEN {expr} ~ '^-?[0-9]+(\\.[0-9]+)?$' "
+                f"THEN CASE WHEN CAST({expr} AS NUMERIC) < 0 THEN NULL ELSE {expr} END "
+                f"ELSE {expr} END"
+            )
+        else:
+            expr = f"CASE WHEN {expr} < 0 THEN NULL ELSE {expr} END"
 
-    comment = f"Sanitized: {', '.join(ordered_flaw_names)} -> {recommended_type}"
+    notes = []
+    if "postgres_null_byte_poison" in flaw_ids:
+        notes.append("null-byte pass-through: strip 0x00 upstream before COPY")
+    suffix = f" ({'; '.join(notes)})" if notes else ""
+    comment = f"Sanitized: {', '.join(ordered_flaw_names)} -> {recommended_type}{suffix}"
     return expr, recommended_type, comment
 
 
-def generate_dbt_staging_sql(table_name: str, table_profile: dict[str, Any], env: Environment) -> str:
+def generate_dbt_staging_sql(
+    table_name: str,
+    table_profile: dict[str, Any],
+    env: Environment,
+    dialect: str = "postgresql",
+) -> str:
     """Renders the dbt staging model stg_{table}.sql with chained sanitized expressions."""
     template = env.get_template("dbt_staging_model.sql.j2")
     sig = flaw_signature(table_profile)
 
     columns = []
     for col_name, col_meta in table_profile.get("columns", {}).items():
-        sql_expr, _recommended_type, comment = compile_column_sql(col_name, col_meta)
+        sql_expr, _recommended_type, comment = compile_column_sql(
+            col_name, col_meta, dialect=dialect
+        )
 
         columns.append({
             "name": col_name,
@@ -160,9 +392,14 @@ def generate_dbt_schema_yml(profile: dict[str, Any], env: Environment) -> str:
     """Renders src_legacy.yml with quarantine tests and relationship assertions."""
     template = env.get_template("dbt_schema.yml.j2")
     tables_data = {}
+    composite_pks: dict[str, list[str]] = {}
 
     for table_name, tprofile in profile.get("tables", {}).items():
-        declared_pk = set(tprofile.get("declared_pk") or [])
+        declared_pk_list = list(tprofile.get("declared_pk") or [])
+        declared_pk = set(declared_pk_list)
+        is_composite_pk = len(declared_pk_list) > 1
+        if is_composite_pk:
+            composite_pks[table_name] = declared_pk_list
         col_list = []
 
         # Build relationships tests map {(col): [(parent_table, parent_col)]}
@@ -185,7 +422,8 @@ def generate_dbt_schema_yml(profile: dict[str, Any], env: Environment) -> str:
             tests = []
             if col_name in declared_pk:
                 tests.append({"type": "not_null"})
-                tests.append({"type": "unique"})
+                if not is_composite_pk:
+                    tests.append({"type": "unique"})
 
             if col_name in rel_map:
                 for ptable, pcol in rel_map[col_name]:
@@ -205,15 +443,37 @@ def generate_dbt_schema_yml(profile: dict[str, Any], env: Environment) -> str:
             "columns": col_list,
         }
 
-    return template.render(tables=tables_data)
+    rendered = template.render(tables=tables_data)
+    for table_name, pk_cols in composite_pks.items():
+        marker = f"  - name: stg_{table_name}\n"
+        pk_note = (
+            f"    # Composite PK ({', '.join(pk_cols)}): per-column unique tests omitted; "
+            f"enforce uniqueness at table level (e.g. dbt_utils.unique_combination_of_columns).\n"
+        )
+        if marker in rendered:
+            rendered = rendered.replace(marker, marker + pk_note, 1)
+
+    return rendered
 
 
-def generate_diagnostic_sql_pack(table_name: str, table_profile: dict[str, Any]) -> str:
+def _is_pg_only_sql(sql: str) -> bool:
+    """Detects PostgreSQL-only operators/functions that will fail in SQLite."""
+    pg_tokens = ("~*", " ~ ", "!~", "CHR(", "REGEXP_REPLACE(")
+    upper = sql.upper()
+    return any(tok.upper() in upper for tok in pg_tokens)
+
+
+def generate_diagnostic_sql_pack(
+    table_name: str,
+    table_profile: dict[str, Any],
+    dialect: str = "postgresql",
+) -> str:
     """Emits DBA diagnostic queries for isolating corrupt or orphaned rows."""
+    is_sqlite = (dialect or "postgresql").lower() == "sqlite"
     lines = [
         "-- ============================================================================",
         f"-- SchemaFirst Diagnostic SQL Pack: {table_name}",
-        "-- Target Database: Source Legacy Replica",
+        f"-- Target Database: Source Legacy Replica ({dialect})",
         "-- Read-Only DBA Triage Queries",
         "-- ============================================================================",
         "",
@@ -228,12 +488,17 @@ def generate_diagnostic_sql_pack(table_name: str, table_profile: dict[str, Any])
             lines.append(f"-- Evidence: {f.get('evidence', '')}")
             lines.append(f"-- Advice: {f.get('remediation_advice', '')}")
             diag_sql = f.get("diagnostic_sql")
-            if not diag_sql and f.get("pg_pattern"):
-                pg_pat = str(f["pg_pattern"]).replace(r"\b", r"\y").replace("'", "''")
-                diag_sql = f'SELECT "{col_name}" FROM "{table_name}" WHERE "{col_name}" ~* \'{pg_pat}\';'
-            if not diag_sql:
-                diag_sql = f'SELECT "{col_name}" FROM "{table_name}" WHERE "{col_name}" IS NOT NULL;'
-            lines.append(diag_sql.replace(r"\b", r"\y"))
+            if is_sqlite:
+                if not diag_sql or _is_pg_only_sql(diag_sql):
+                    diag_sql = f'SELECT "{col_name}" FROM "{table_name}" WHERE "{col_name}" IS NOT NULL;'
+                lines.append(diag_sql)
+            else:
+                if not diag_sql and f.get("pg_pattern"):
+                    pg_pat = str(f["pg_pattern"]).replace(r"\b", r"\y").replace("'", "''")
+                    diag_sql = f'SELECT "{col_name}" FROM "{table_name}" WHERE "{col_name}" ~* \'{pg_pat}\';'
+                if not diag_sql:
+                    diag_sql = f'SELECT "{col_name}" FROM "{table_name}" WHERE "{col_name}" IS NOT NULL;'
+                lines.append(diag_sql.replace(r"\b", r"\y"))
             lines.append("")
 
     # Referential Integrity queries
@@ -265,6 +530,7 @@ def compile_dbt_package(profile_path: str = "profile.json", out_dir: str = "gene
     with open(profile_path, "r", encoding="utf-8") as f:
         profile = json.load(f)
 
+    dialect = profile.get("metadata", {}).get("dialect", "postgresql")
     templates_dir = resolve_templates_dir()
     env = Environment(loader=FileSystemLoader(templates_dir))
 
@@ -275,16 +541,29 @@ def compile_dbt_package(profile_path: str = "profile.json", out_dir: str = "gene
 
     generated_files = []
 
+    # 0. Minimal dbt_project.yml manifest
+    dbt_project_yml = (
+        "name: 'schemafirst_staging'\n"
+        "version: '2.3.0'\n"
+        "config-version: 2\n"
+        "profile: 'schemafirst'\n"
+        "model-paths: [\"models\"]\n"
+    )
+    dbt_project_path = os.path.join(out_dir, "dbt_project.yml")
+    with open(dbt_project_path, "w", encoding="utf-8") as f:
+        f.write(dbt_project_yml)
+    generated_files.append(dbt_project_path)
+
     # 1. Staging models
     for table_name, tprofile in profile.get("tables", {}).items():
-        staging_sql = generate_dbt_staging_sql(table_name, tprofile, env)
+        staging_sql = generate_dbt_staging_sql(table_name, tprofile, env, dialect=dialect)
         model_path = os.path.join(models_dir, f"stg_{table_name}.sql")
         with open(model_path, "w", encoding="utf-8") as f:
             f.write(staging_sql)
         generated_files.append(model_path)
 
         # Diagnostics SQL pack
-        diag_sql = generate_diagnostic_sql_pack(table_name, tprofile)
+        diag_sql = generate_diagnostic_sql_pack(table_name, tprofile, dialect=dialect)
         diag_path = os.path.join(diagnostics_dir, f"{table_name}_audit.sql")
         with open(diag_path, "w", encoding="utf-8") as f:
             f.write(diag_sql)

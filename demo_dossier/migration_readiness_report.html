@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SchemaFirst: Database Audit (sqlite:///demo_legacy_council.db)</title>
-  <meta name="description" content="SchemaFirst migration readiness dossier for sqlite:///demo_legacy_council.db: score 50/100 (High Risk) across 15 tables and 78 columns.">
+  <title>SchemaFirst: Database Audit (sqlite:////tmp/sf_demo_v230.db)</title>
+  <meta name="description" content="SchemaFirst migration readiness dossier for sqlite:////tmp/sf_demo_v230.db: score 48/100 (High Risk) across 15 tables and 78 columns.">
   
   <link rel="canonical" href="https://schemafirst.parkanore.com/">
   
   <meta property="og:type" content="article">
-  <meta property="og:title" content="SchemaFirst: Database Audit (sqlite:///demo_legacy_council.db)">
-  <meta property="og:description" content="SchemaFirst migration readiness dossier for sqlite:///demo_legacy_council.db: score 50/100 (High Risk) across 15 tables and 78 columns.">
+  <meta property="og:title" content="SchemaFirst: Database Audit (sqlite:////tmp/sf_demo_v230.db)">
+  <meta property="og:description" content="SchemaFirst migration readiness dossier for sqlite:////tmp/sf_demo_v230.db: score 48/100 (High Risk) across 15 tables and 78 columns.">
   
   <meta property="og:url" content="https://schemafirst.parkanore.com/">
   
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Report", "name": "SchemaFirst: Database Audit (sqlite:///demo_legacy_council.db)", "description": "SchemaFirst migration readiness dossier for sqlite:///demo_legacy_council.db: score 50/100 (High Risk) across 15 tables and 78 columns.", "datePublished": "2026-11-25T20:57:46.144828+00:00", "softwareVersion": "2.0.0", "author": {"@type": "Organization", "name": "SchemaFirst"}, "url": "https://schemafirst.parkanore.com/"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Report", "name": "SchemaFirst: Database Audit (sqlite:////tmp/sf_demo_v230.db)", "description": "SchemaFirst migration readiness dossier for sqlite:////tmp/sf_demo_v230.db: score 48/100 (High Risk) across 15 tables and 78 columns.", "datePublished": "2026-12-17T20:51:17.794214+00:00", "softwareVersion": "2.3.0", "author": {"@type": "Organization", "name": "SchemaFirst"}, "url": "https://schemafirst.parkanore.com/"}</script>
   <script>
     (function () {
       try {
@@ -680,22 +680,22 @@
           <h1>SchemaFirst: Database Audit</h1>
         </div>
         <div class="meta-line">
-          <span>target: <strong>sqlite:///demo_legacy_council.db</strong></span>
+          <span>target: <strong>sqlite:////tmp/sf_demo_v230.db</strong></span>
           <span>dialect: <strong>sqlite</strong></span>
-          <span>version: <strong>2.0.0</strong></span>
-          <span>generated: <strong>2026-11-25T20:57:46.144828+00:00</strong></span>
+          <span>version: <strong>2.3.0</strong></span>
+          <span>generated: <strong>2026-12-17T20:51:17.794214+00:00</strong></span>
         </div>
       </section>
 
       <section class="kpi-strip" aria-label="Audit summary">
         <div class="stat-card">
           <div class="stat-label">Readiness</div>
-          <div class="stat-val tone-RED">50/100</div>
+          <div class="stat-val tone-RED">48/100</div>
           <div class="stat-sub">15 tables, 78 cols</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Est. Remediation</div>
-          <div class="stat-val">118.5h</div>
+          <div class="stat-val">122.5h</div>
           <div class="stat-sub">estimated effort</div>
         </div>
         <div class="stat-card">
@@ -710,7 +710,7 @@
         </div>
         <div class="stat-card">
           <div class="stat-label">Data Hygiene</div>
-          <div class="stat-val">17</div>
+          <div class="stat-val">18</div>
           <div class="stat-sub">type / format issues</div>
         </div>
         <div class="stat-card">
@@ -723,6 +723,66 @@
       <div class="callout">
         Read-only scan. Counts, rates, and rule IDs only; no raw cell values or partial masks are written to this file. Run the generated <code>diagnostics/*_audit.sql</code> queries locally inside the source network to inspect matching rows.
       </div>
+      
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+          
+        
+      
+        
+          
+        
+      
+        
+          
+        
+      
+        
+          
+        
+      
+        
+          
+        
+      
+        
+          
+        
+      
+        
+          
+        
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+          
+        
+      
+        
+      
+      
+      <div class="callout">
+        <strong>Sampling coverage:</strong>
+        
+          10 of 15 table(s) were sampled (limit: <code>1000</code> rows/table); counts and rates reflect sampled rows.
+        
+      </div>
+      
 
       <!-- 1. Replication & Encoding -->
       <h2 id="sec-dms">1. Replication &amp; encoding</h2>
@@ -1255,6 +1315,8 @@
           
             
           
+            
+          
         
           
             
@@ -1544,13 +1606,11 @@
       
       <ol class="load-order">
         
+        <li>wards</li>
+        
         <li>staff</li>
         
         <li>citizens</li>
-        
-        <li>wards</li>
-        
-        <li>case_correspondence</li>
         
         <li>properties</li>
         
@@ -1573,6 +1633,8 @@
         <li>housing_benefit_claims</li>
         
         <li>electoral_roll_staging</li>
+        
+        <li>case_correspondence</li>
         
       </ol>
       
@@ -1603,8 +1665,8 @@
   safeguarding_referrals --&gt; properties;
   tenancies --&gt; citizens;
   case_correspondence -.-&gt;|inferred| staff;
-  council_tax_accounts -.-&gt;|inferred| case_correspondence;
-  legacy_audit_log -.-&gt;|inferred| case_correspondence;
+  council_tax_accounts -.-&gt;|inferred| staff;
+  legacy_audit_log -.-&gt;|inferred| staff;
   tenancies -.-&gt;|inferred| staff;</pre>
       </div>
 
@@ -1795,7 +1857,7 @@
             
             <tr>
               <td><code>council_tax_accounts.collector_code</code></td>
-              <td><code>case_correspondence.handled_by_code</code></td>
+              <td><code>staff.staff_code</code></td>
               <td>
                 
                 <span class="status-badge">
@@ -1829,7 +1891,7 @@
                     <span class="code-title">SQL</span>
                     <button type="button" class="btn copy-btn">Copy SQL</button>
                   </div>
-                  <pre tabindex="0">SELECT c.&#34;collector_code&#34;, COUNT(*) FROM &#34;council_tax_accounts&#34; c LEFT JOIN &#34;case_correspondence&#34; p ON c.&#34;collector_code&#34; = p.&#34;handled_by_code&#34; WHERE c.&#34;collector_code&#34; IS NOT NULL AND p.&#34;handled_by_code&#34; IS NULL GROUP BY 1;</pre>
+                  <pre tabindex="0">SELECT c.&#34;collector_code&#34;, COUNT(*) FROM &#34;council_tax_accounts&#34; c LEFT JOIN &#34;staff&#34; p ON c.&#34;collector_code&#34; = p.&#34;staff_code&#34; WHERE c.&#34;collector_code&#34; IS NOT NULL AND p.&#34;staff_code&#34; IS NULL GROUP BY 1;</pre>
                 </div>
                 
               </td>
@@ -2005,7 +2067,7 @@
             
             <tr>
               <td><code>legacy_audit_log.actor_code</code></td>
-              <td><code>case_correspondence.handled_by_code</code></td>
+              <td><code>staff.staff_code</code></td>
               <td>
                 
                 <span class="status-badge">
@@ -2039,7 +2101,7 @@
                     <span class="code-title">SQL</span>
                     <button type="button" class="btn copy-btn">Copy SQL</button>
                   </div>
-                  <pre tabindex="0">SELECT c.&#34;actor_code&#34;, COUNT(*) FROM &#34;legacy_audit_log&#34; c LEFT JOIN &#34;case_correspondence&#34; p ON c.&#34;actor_code&#34; = p.&#34;handled_by_code&#34; WHERE c.&#34;actor_code&#34; IS NOT NULL AND p.&#34;handled_by_code&#34; IS NULL GROUP BY 1;</pre>
+                  <pre tabindex="0">SELECT c.&#34;actor_code&#34;, COUNT(*) FROM &#34;legacy_audit_log&#34; c LEFT JOIN &#34;staff&#34; p ON c.&#34;actor_code&#34; = p.&#34;staff_code&#34; WHERE c.&#34;actor_code&#34; IS NOT NULL AND p.&#34;staff_code&#34; IS NULL GROUP BY 1;</pre>
                 </div>
                 
               </td>
@@ -2430,7 +2492,7 @@
                 
                 <span class="status-badge">
                   <span class="status-dot dot-WARN" aria-hidden="true"></span>
-                  INFERRED (93%)
+                  INFERRED (98%)
                 </span>
                 
               </td>
@@ -2585,9 +2647,9 @@
                               <span class="status-dot dot-WARN" aria-hidden="true"></span>
                               warn
                             </span>
-                            <code>impossible_or_sentinel_date</code>
+                            <code>impossible_or_sentinel_date</code> &middot; <code>4.0%</code> affected
                             <div class="flaw-meta">[impossible_or_sentinel_date] 40/1000 (4.0%) sampled rows in column &#39;sent_date&#39; contain sentinel or impossible dates</div>
-                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;sent_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL ELSE CAST(&#34;sent_date&#34; AS DATE) END</code></div>
+                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;sent_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL ELSE &#34;sent_date&#34; END</code></div>
                             
                             <div class="flaw-sql">Audit SQL: <code>SELECT &#34;sent_date&#34; FROM &#34;case_correspondence&#34; WHERE &#34;sent_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;);</code></div>
                             
@@ -2604,7 +2666,7 @@
                     </td>
                     <td><code>TEXT</code></td>
                     <td><code>TEXT</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>93%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>92%</code></td>
                     <td>
                       
                         
@@ -2613,11 +2675,11 @@
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>postgres_null_byte_poison</code>
+                            <code>postgres_null_byte_poison</code> &middot; <code>5.0%</code> affected
                             <div class="flaw-meta">[postgres_null_byte_poison] 54/1000 (5.4%) sampled rows contain ASCII NUL (0x00) bytes</div>
-                            <div class="flaw-sql">dbt: <code>REPLACE(&#34;body_text&#34;, CHR(0), &#39;&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>REPLACE(&#34;body_text&#34;, CHAR(0), &#39;&#39;)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;body_text&#34; FROM &#34;case_correspondence&#34; WHERE &#34;body_text&#34; LIKE &#39;%&#39; || CHR(0) || &#39;%&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;body_text&#34; FROM &#34;case_correspondence&#34; WHERE INSTR(&#34;body_text&#34;, CHAR(0)) &gt; 0;</code></div>
                             
                           </div>
                         
@@ -2626,11 +2688,11 @@
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>shadow_uk_nino</code>
+                            <code>shadow_uk_nino</code> &middot; <code>8.0%</code> affected
                             <div class="flaw-meta">[shadow_uk_nino] 76/1000 (7.6%) sampled rows in column &#39;body_text&#39; match UK National Insurance Number pattern</div>
-                            <div class="flaw-sql">dbt: <code>REGEXP_REPLACE(&#34;body_text&#34;, &#39;(?i)\y(?:QQ|(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-ZQ][A-CEGHJ-NPR-TW-ZQ])\s*\d{2}\s*\d{2}\s*\d{2}\s*[A-D]\y&#39;, &#39;[REDACTED_NINO]&#39;, &#39;g&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>&#34;body_text&#34;</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;body_text&#34; FROM &#34;case_correspondence&#34; WHERE &#34;body_text&#34; ~* &#39;\y[A-Z]{2}\s?[0-9]{2}\s?[0-9]{2}\s?[0-9]{2}\s?[A-D]\y&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;body_text&#34; FROM &#34;case_correspondence&#34; WHERE UPPER(&#34;body_text&#34;) GLOB &#39;*[A-Z][A-Z]*[0-9][0-9]*[0-9][0-9]*[0-9][0-9]*[A-D]*&#39;;</code></div>
                             
                           </div>
                         
@@ -2639,11 +2701,11 @@
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>shadow_nhs_number</code>
+                            <code>shadow_nhs_number</code> &middot; <code>8.0%</code> affected
                             <div class="flaw-meta">[shadow_nhs_number] 76/1000 (7.6%) sampled rows in column &#39;body_text&#39; match Modulus-11 verified UK NHS Number pattern</div>
-                            <div class="flaw-sql">dbt: <code>REGEXP_REPLACE(&#34;body_text&#34;, &#39;\y\d{3}\s?\d{3}\s?\d{4}\y&#39;, &#39;[REDACTED_NHS]&#39;, &#39;g&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>&#34;body_text&#34;</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;body_text&#34; FROM &#34;case_correspondence&#34; WHERE &#34;body_text&#34; ~ &#39;\y[0-9]{3}\s?[0-9]{3}\s?[0-9]{4}\y&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;body_text&#34; FROM &#34;case_correspondence&#34; WHERE &#34;body_text&#34; GLOB &#39;*[0-9][0-9][0-9]*[0-9][0-9][0-9]*[0-9][0-9][0-9][0-9]*&#39;;</code></div>
                             
                           </div>
                         
@@ -2662,7 +2724,7 @@
                 <span class="code-title">stg_case_correspondence.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: body_text:postgres_null_byte_poison,body_text:shadow_uk_nino,body_text:shadow_nhs_number,sent_date:impossible_or_sentinel_date
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;case_correspondence&#39;) }}
@@ -2678,9 +2740,9 @@ sanitized AS (
     
         &#34;channel&#34; AS &#34;channel&#34;, -- Direct pass-through (VARCHAR(24))
     
-        CASE WHEN &#34;sent_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL ELSE CAST(&#34;sent_date&#34; AS DATE) END AS &#34;sent_date&#34;, -- Sanitized: impossible_or_sentinel_date -&gt; DATE
+        CASE WHEN &#34;sent_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL WHEN &#34;sent_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;sent_date&#34;, 6, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;sent_date&#34;, 9, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;sent_date&#34;, 6, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;sent_date&#34;, 9, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;sent_date&#34;, 6, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;sent_date&#34;, 9, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;sent_date&#34;, 6, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;sent_date&#34;, 9, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;sent_date&#34;, 1, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;sent_date&#34;, 1, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;sent_date&#34;, 1, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN &#34;sent_date&#34; ELSE NULL END WHEN &#34;sent_date&#34; GLOB &#39;[0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;sent_date&#34;, 4, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;sent_date&#34;, 1, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;sent_date&#34;, 4, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;sent_date&#34;, 1, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;sent_date&#34;, 4, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;sent_date&#34;, 1, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;sent_date&#34;, 4, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;sent_date&#34;, 1, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;sent_date&#34;, 7, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;sent_date&#34;, 7, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;sent_date&#34;, 7, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN SUBSTR(&#34;sent_date&#34;, 7, 4) || &#39;-&#39; || SUBSTR(&#34;sent_date&#34;, 4, 2) || &#39;-&#39; || SUBSTR(&#34;sent_date&#34;, 1, 2) ELSE NULL END ELSE NULL END AS &#34;sent_date&#34;, -- Sanitized: impossible_or_sentinel_date -&gt; DATE
     
-        REGEXP_REPLACE(REGEXP_REPLACE(REPLACE(&#34;body_text&#34;, CHR(0), &#39;&#39;), &#39;(?i)\y(?:QQ|(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-ZQ][A-CEGHJ-NPR-TW-ZQ])\s*\d{2}\s*\d{2}\s*\d{2}\s*[A-D]\y&#39;, &#39;[REDACTED_NINO]&#39;, &#39;g&#39;), &#39;\y\d{3}\s?\d{3}\s?\d{4}\y&#39;, &#39;[REDACTED_NHS]&#39;, &#39;g&#39;) AS &#34;body_text&#34; -- Sanitized: postgres_null_byte_poison, shadow_uk_nino, shadow_nhs_number -&gt; TEXT
+        CASE WHEN CASE WHEN REPLACE(&#34;body_text&#34;, CHAR(0), &#39;&#39;) GLOB &#39;*[A-Za-z][A-Za-z][0-9][0-9][0-9][0-9][0-9][0-9][A-Da-d]*&#39; THEN &#39;[REDACTED_NINO]&#39; ELSE REPLACE(&#34;body_text&#34;, CHAR(0), &#39;&#39;) END GLOB &#39;*[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*&#39; OR CASE WHEN REPLACE(&#34;body_text&#34;, CHAR(0), &#39;&#39;) GLOB &#39;*[A-Za-z][A-Za-z][0-9][0-9][0-9][0-9][0-9][0-9][A-Da-d]*&#39; THEN &#39;[REDACTED_NINO]&#39; ELSE REPLACE(&#34;body_text&#34;, CHAR(0), &#39;&#39;) END GLOB &#39;*[0-9][0-9][0-9] [0-9][0-9][0-9] [0-9][0-9][0-9][0-9]*&#39; THEN &#39;[REDACTED_NHS]&#39; ELSE CASE WHEN REPLACE(&#34;body_text&#34;, CHAR(0), &#39;&#39;) GLOB &#39;*[A-Za-z][A-Za-z][0-9][0-9][0-9][0-9][0-9][0-9][A-Da-d]*&#39; THEN &#39;[REDACTED_NINO]&#39; ELSE REPLACE(&#34;body_text&#34;, CHAR(0), &#39;&#39;) END END AS &#34;body_text&#34; -- Sanitized: postgres_null_byte_poison, shadow_uk_nino, shadow_nhs_number -&gt; TEXT
     
     FROM source
 )
@@ -2748,11 +2810,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-HIGH" aria-hidden="true"></span>
                               high
                             </span>
-                            <code>cp1252_encoding_ghosts</code>
+                            <code>cp1252_encoding_ghosts</code> &middot; <code>9.0%</code> affected
                             <div class="flaw-meta">[cp1252_encoding_ghosts] 17/200 (8.5%) sampled rows contain UTF-8/CP1252 mojibake artifacts</div>
-                            <div class="flaw-sql">dbt: <code>REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;full_name&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHR(65533), &#39;&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;full_name&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHAR(65533), &#39;&#39;)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;full_name&#34; FROM &#34;citizens&#34; WHERE &#34;full_name&#34; LIKE &#39;%â%&#39; OR &#34;full_name&#34; LIKE &#39;%�%&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;full_name&#34; FROM &#34;citizens&#34; WHERE &#34;full_name&#34; LIKE &#39;%â%&#39; OR &#34;full_name&#34; LIKE &#39;%&#39; || CHAR(65533) || &#39;%&#39;;</code></div>
                             
                           </div>
                         
@@ -2767,7 +2829,7 @@ SELECT * FROM sanitized</pre>
                     </td>
                     <td><code>VARCHAR(50)</code></td>
                     <td><code>DATE</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>3%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>2%</code></td>
                     <td>
                       
                         
@@ -2776,9 +2838,9 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-WARN" aria-hidden="true"></span>
                               warn
                             </span>
-                            <code>impossible_or_sentinel_date</code>
+                            <code>impossible_or_sentinel_date</code> &middot; <code>4.0%</code> affected
                             <div class="flaw-meta">[impossible_or_sentinel_date] 8/200 (4.0%) sampled rows in column &#39;dob_str&#39; contain sentinel or impossible dates</div>
-                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;dob_str&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL ELSE CAST(&#34;dob_str&#34; AS DATE) END</code></div>
+                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;dob_str&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL ELSE &#34;dob_str&#34; END</code></div>
                             
                             <div class="flaw-sql">Audit SQL: <code>SELECT &#34;dob_str&#34; FROM &#34;citizens&#34; WHERE &#34;dob_str&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;);</code></div>
                             
@@ -2789,11 +2851,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>mixed_date_locales</code>
-                            <div class="flaw-meta">[mixed_date_locales] Column &#39;dob_str&#39; mixes date locales across 36/200 (18.0%) sampled rows (16 DD/MM/YYYY, 20 MM/DD/YYYY)</div>
-                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;dob_str&#34; ~ &#39;^\d{4}-\d{2}-\d{2}$&#39; THEN CAST(&#34;dob_str&#34; AS DATE) ELSE NULL END</code></div>
+                            <code>mixed_date_locales</code> &middot; <code>100.0%</code> affected
+                            <div class="flaw-meta">[mixed_date_locales] Column &#39;dob_str&#39; mixes date locales across 200/200 (100.0%) sampled rows (164 YYYY-MM-DD, 16 DD/MM/YYYY, 20 MM/DD/YYYY)</div>
+                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;dob_str&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39; THEN &#34;dob_str&#34; ELSE NULL END</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;dob_str&#34; FROM &#34;citizens&#34; WHERE &#34;dob_str&#34; IS NOT NULL;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;dob_str&#34; FROM &#34;citizens&#34; WHERE &#34;dob_str&#34; IS NOT NULL AND (&#34;dob_str&#34; LIKE &#39;%/%&#39; OR &#34;dob_str&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39;);</code></div>
                             
                           </div>
                         
@@ -2817,11 +2879,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>postgres_null_byte_poison</code>
+                            <code>postgres_null_byte_poison</code> &middot; <code>4.0%</code> affected
                             <div class="flaw-meta">[postgres_null_byte_poison] 7/200 (3.5%) sampled rows contain ASCII NUL (0x00) bytes</div>
-                            <div class="flaw-sql">dbt: <code>REPLACE(&#34;legacy_notes&#34;, CHR(0), &#39;&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>REPLACE(&#34;legacy_notes&#34;, CHAR(0), &#39;&#39;)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;legacy_notes&#34; FROM &#34;citizens&#34; WHERE &#34;legacy_notes&#34; LIKE &#39;%&#39; || CHR(0) || &#39;%&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;legacy_notes&#34; FROM &#34;citizens&#34; WHERE INSTR(&#34;legacy_notes&#34;, CHAR(0)) &gt; 0;</code></div>
                             
                           </div>
                         
@@ -2830,11 +2892,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>shadow_uk_nino</code>
+                            <code>shadow_uk_nino</code> &middot; <code>1.0%</code> affected
                             <div class="flaw-meta">[shadow_uk_nino] 1/200 (0.5%) sampled rows in column &#39;legacy_notes&#39; match UK National Insurance Number pattern</div>
-                            <div class="flaw-sql">dbt: <code>REGEXP_REPLACE(&#34;legacy_notes&#34;, &#39;(?i)\y(?:QQ|(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-ZQ][A-CEGHJ-NPR-TW-ZQ])\s*\d{2}\s*\d{2}\s*\d{2}\s*[A-D]\y&#39;, &#39;[REDACTED_NINO]&#39;, &#39;g&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>&#34;legacy_notes&#34;</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;legacy_notes&#34; FROM &#34;citizens&#34; WHERE &#34;legacy_notes&#34; ~* &#39;\y[A-Z]{2}\s?[0-9]{2}\s?[0-9]{2}\s?[0-9]{2}\s?[A-D]\y&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;legacy_notes&#34; FROM &#34;citizens&#34; WHERE UPPER(&#34;legacy_notes&#34;) GLOB &#39;*[A-Z][A-Z]*[0-9][0-9]*[0-9][0-9]*[0-9][0-9]*[A-D]*&#39;;</code></div>
                             
                           </div>
                         
@@ -2843,11 +2905,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>shadow_nhs_number</code>
+                            <code>shadow_nhs_number</code> &middot; <code>1.0%</code> affected
                             <div class="flaw-meta">[shadow_nhs_number] 1/200 (0.5%) sampled rows in column &#39;legacy_notes&#39; match Modulus-11 verified UK NHS Number pattern</div>
-                            <div class="flaw-sql">dbt: <code>REGEXP_REPLACE(&#34;legacy_notes&#34;, &#39;\y\d{3}\s?\d{3}\s?\d{4}\y&#39;, &#39;[REDACTED_NHS]&#39;, &#39;g&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>&#34;legacy_notes&#34;</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;legacy_notes&#34; FROM &#34;citizens&#34; WHERE &#34;legacy_notes&#34; ~ &#39;\y[0-9]{3}\s?[0-9]{3}\s?[0-9]{4}\y&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;legacy_notes&#34; FROM &#34;citizens&#34; WHERE &#34;legacy_notes&#34; GLOB &#39;*[0-9][0-9][0-9]*[0-9][0-9][0-9]*[0-9][0-9][0-9][0-9]*&#39;;</code></div>
                             
                           </div>
                         
@@ -2856,11 +2918,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-WARN" aria-hidden="true"></span>
                               warn
                             </span>
-                            <code>legacy_redaction_markers</code>
+                            <code>legacy_redaction_markers</code> &middot; <code>1.0%</code> affected
                             <div class="flaw-meta">[legacy_redaction_markers] 1/200 (0.5%) sampled rows in column &#39;legacy_notes&#39; contain legacy redaction or deletion tombstones</div>
-                            <div class="flaw-sql">dbt: <code>REGEXP_REPLACE(&#34;legacy_notes&#34;, &#39;(?i)\y(REDACTED|GDPR_DELETED|DECEASED|DO NOT CONTACT|TEST TEST|XXXX+)\y&#39;, &#39;&#39;, &#39;g&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>&#34;legacy_notes&#34;</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;legacy_notes&#34; FROM &#34;citizens&#34; WHERE &#34;legacy_notes&#34; ~* &#39;\y(REDACTED|GDPR_DELETED|DECEASED|DO NOT CONTACT|TEST TEST|XXXX+)\y&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;legacy_notes&#34; FROM &#34;citizens&#34; WHERE UPPER(&#34;legacy_notes&#34;) LIKE &#39;%REDACTED%&#39; OR UPPER(&#34;legacy_notes&#34;) LIKE &#39;%GDPR_DELETED%&#39; OR UPPER(&#34;legacy_notes&#34;) LIKE &#39;%DECEASED%&#39; OR UPPER(&#34;legacy_notes&#34;) LIKE &#39;%DO NOT CONTACT%&#39; OR UPPER(&#34;legacy_notes&#34;) LIKE &#39;%TEST TEST%&#39; OR UPPER(&#34;legacy_notes&#34;) LIKE &#39;%XXXX%&#39;;</code></div>
                             
                           </div>
                         
@@ -2879,7 +2941,7 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_citizens.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: dob_str:impossible_or_sentinel_date,dob_str:mixed_date_locales,full_name:cp1252_encoding_ghosts,legacy_notes:postgres_null_byte_poison,legacy_notes:shadow_uk_nino,legacy_notes:shadow_nhs_number,legacy_notes:legacy_redaction_markers
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;citizens&#39;) }}
@@ -2889,11 +2951,11 @@ sanitized AS (
     
         &#34;citizen_id&#34; AS &#34;citizen_id&#34;, -- Direct pass-through (INTEGER)
     
-        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;full_name&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHR(65533), &#39;&#39;) AS &#34;full_name&#34;, -- Sanitized: cp1252_encoding_ghosts -&gt; TEXT
+        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;full_name&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHAR(65533), &#39;&#39;) AS &#34;full_name&#34;, -- Sanitized: cp1252_encoding_ghosts -&gt; TEXT
     
-        CASE WHEN &#34;dob_str&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL WHEN &#34;dob_str&#34; ~ &#39;^\d{4}-\d{2}-\d{2}$&#39; THEN CAST(&#34;dob_str&#34; AS DATE) ELSE NULL END AS &#34;dob_str&#34;, -- Sanitized: impossible_or_sentinel_date, mixed_date_locales -&gt; DATE
+        CASE WHEN &#34;dob_str&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL WHEN &#34;dob_str&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;dob_str&#34;, 6, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;dob_str&#34;, 9, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;dob_str&#34;, 6, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;dob_str&#34;, 9, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;dob_str&#34;, 6, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;dob_str&#34;, 9, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;dob_str&#34;, 6, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;dob_str&#34;, 9, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;dob_str&#34;, 1, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;dob_str&#34;, 1, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;dob_str&#34;, 1, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN &#34;dob_str&#34; ELSE NULL END WHEN &#34;dob_str&#34; GLOB &#39;[0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;dob_str&#34;, 4, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;dob_str&#34;, 1, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;dob_str&#34;, 4, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;dob_str&#34;, 1, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;dob_str&#34;, 4, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;dob_str&#34;, 1, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;dob_str&#34;, 4, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;dob_str&#34;, 1, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;dob_str&#34;, 7, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;dob_str&#34;, 7, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;dob_str&#34;, 7, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN SUBSTR(&#34;dob_str&#34;, 7, 4) || &#39;-&#39; || SUBSTR(&#34;dob_str&#34;, 4, 2) || &#39;-&#39; || SUBSTR(&#34;dob_str&#34;, 1, 2) ELSE NULL END ELSE NULL END AS &#34;dob_str&#34;, -- Sanitized: impossible_or_sentinel_date, mixed_date_locales -&gt; DATE
     
-        REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REPLACE(&#34;legacy_notes&#34;, CHR(0), &#39;&#39;), &#39;(?i)\y(REDACTED|GDPR_DELETED|DECEASED|DO NOT CONTACT|TEST TEST|XXXX+)\y&#39;, &#39;&#39;, &#39;g&#39;), &#39;(?i)\y(?:QQ|(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-ZQ][A-CEGHJ-NPR-TW-ZQ])\s*\d{2}\s*\d{2}\s*\d{2}\s*[A-D]\y&#39;, &#39;[REDACTED_NINO]&#39;, &#39;g&#39;), &#39;\y\d{3}\s?\d{3}\s?\d{4}\y&#39;, &#39;[REDACTED_NHS]&#39;, &#39;g&#39;) AS &#34;legacy_notes&#34; -- Sanitized: postgres_null_byte_poison, shadow_uk_nino, shadow_nhs_number, legacy_redaction_markers -&gt; TEXT
+        CASE WHEN CASE WHEN CASE WHEN UPPER(TRIM(REPLACE(&#34;legacy_notes&#34;, CHAR(0), &#39;&#39;))) IN (&#39;REDACTED&#39;, &#39;GDPR_DELETED&#39;, &#39;DECEASED&#39;, &#39;DO NOT CONTACT&#39;, &#39;TEST TEST&#39;, &#39;XXXX&#39;, &#39;XXXXX&#39;, &#39;XXXXXX&#39;) THEN &#39;&#39; ELSE REPLACE(&#34;legacy_notes&#34;, CHAR(0), &#39;&#39;) END GLOB &#39;*[A-Za-z][A-Za-z][0-9][0-9][0-9][0-9][0-9][0-9][A-Da-d]*&#39; THEN &#39;[REDACTED_NINO]&#39; ELSE CASE WHEN UPPER(TRIM(REPLACE(&#34;legacy_notes&#34;, CHAR(0), &#39;&#39;))) IN (&#39;REDACTED&#39;, &#39;GDPR_DELETED&#39;, &#39;DECEASED&#39;, &#39;DO NOT CONTACT&#39;, &#39;TEST TEST&#39;, &#39;XXXX&#39;, &#39;XXXXX&#39;, &#39;XXXXXX&#39;) THEN &#39;&#39; ELSE REPLACE(&#34;legacy_notes&#34;, CHAR(0), &#39;&#39;) END END GLOB &#39;*[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*&#39; OR CASE WHEN CASE WHEN UPPER(TRIM(REPLACE(&#34;legacy_notes&#34;, CHAR(0), &#39;&#39;))) IN (&#39;REDACTED&#39;, &#39;GDPR_DELETED&#39;, &#39;DECEASED&#39;, &#39;DO NOT CONTACT&#39;, &#39;TEST TEST&#39;, &#39;XXXX&#39;, &#39;XXXXX&#39;, &#39;XXXXXX&#39;) THEN &#39;&#39; ELSE REPLACE(&#34;legacy_notes&#34;, CHAR(0), &#39;&#39;) END GLOB &#39;*[A-Za-z][A-Za-z][0-9][0-9][0-9][0-9][0-9][0-9][A-Da-d]*&#39; THEN &#39;[REDACTED_NINO]&#39; ELSE CASE WHEN UPPER(TRIM(REPLACE(&#34;legacy_notes&#34;, CHAR(0), &#39;&#39;))) IN (&#39;REDACTED&#39;, &#39;GDPR_DELETED&#39;, &#39;DECEASED&#39;, &#39;DO NOT CONTACT&#39;, &#39;TEST TEST&#39;, &#39;XXXX&#39;, &#39;XXXXX&#39;, &#39;XXXXXX&#39;) THEN &#39;&#39; ELSE REPLACE(&#34;legacy_notes&#34;, CHAR(0), &#39;&#39;) END END GLOB &#39;*[0-9][0-9][0-9] [0-9][0-9][0-9] [0-9][0-9][0-9][0-9]*&#39; THEN &#39;[REDACTED_NHS]&#39; ELSE CASE WHEN CASE WHEN UPPER(TRIM(REPLACE(&#34;legacy_notes&#34;, CHAR(0), &#39;&#39;))) IN (&#39;REDACTED&#39;, &#39;GDPR_DELETED&#39;, &#39;DECEASED&#39;, &#39;DO NOT CONTACT&#39;, &#39;TEST TEST&#39;, &#39;XXXX&#39;, &#39;XXXXX&#39;, &#39;XXXXXX&#39;) THEN &#39;&#39; ELSE REPLACE(&#34;legacy_notes&#34;, CHAR(0), &#39;&#39;) END GLOB &#39;*[A-Za-z][A-Za-z][0-9][0-9][0-9][0-9][0-9][0-9][A-Da-d]*&#39; THEN &#39;[REDACTED_NINO]&#39; ELSE CASE WHEN UPPER(TRIM(REPLACE(&#34;legacy_notes&#34;, CHAR(0), &#39;&#39;))) IN (&#39;REDACTED&#39;, &#39;GDPR_DELETED&#39;, &#39;DECEASED&#39;, &#39;DO NOT CONTACT&#39;, &#39;TEST TEST&#39;, &#39;XXXX&#39;, &#39;XXXXX&#39;, &#39;XXXXXX&#39;) THEN &#39;&#39; ELSE REPLACE(&#34;legacy_notes&#34;, CHAR(0), &#39;&#39;) END END END AS &#34;legacy_notes&#34; -- Sanitized: postgres_null_byte_poison, shadow_uk_nino, shadow_nhs_number, legacy_redaction_markers -&gt; TEXT
     
     FROM source
 )
@@ -3001,7 +3063,7 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_contractors.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: clean
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;contractors&#39;) }}
@@ -3104,7 +3166,7 @@ SELECT * FROM sanitized</pre>
                     </td>
                     <td><code>VARCHAR(4)</code></td>
                     <td><code>VARCHAR(255)</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>1%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>0%</code></td>
                     <td>
                       
                         <span class="num-ok">ok</span>
@@ -3119,7 +3181,7 @@ SELECT * FROM sanitized</pre>
                     </td>
                     <td><code>VARCHAR(40)</code></td>
                     <td><code>NUMERIC(18,2)</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>1%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>0%</code></td>
                     <td>
                       
                         
@@ -3128,11 +3190,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-WARN" aria-hidden="true"></span>
                               warn
                             </span>
-                            <code>text_currency</code>
+                            <code>text_currency</code> &middot; <code>100.0%</code> affected
                             <div class="flaw-meta">[text_currency] 1000/1000 (100.0%) sampled rows contain formatted currency strings</div>
-                            <div class="flaw-sql">dbt: <code>CAST(NULLIF(REGEXP_REPLACE(&#34;annual_liability&#34;, &#39;[^0-9.-]&#39;, &#39;&#39;, &#39;g&#39;), &#39;&#39;) AS NUMERIC(18,2))</code></div>
+                            <div class="flaw-sql">dbt: <code>CAST(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;annual_liability&#34;), &#39;$&#39;, &#39;&#39;), &#39;£&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;) AS REAL)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;annual_liability&#34; FROM &#34;council_tax_accounts&#34; WHERE &#34;annual_liability&#34; ~ &#39;[$£€]&#39; OR &#34;annual_liability&#34; ~* &#39;(USD|EUR|GBP)&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;annual_liability&#34; FROM &#34;council_tax_accounts&#34; WHERE &#34;annual_liability&#34; LIKE &#39;%$%&#39; OR &#34;annual_liability&#34; LIKE &#39;%£%&#39; OR &#34;annual_liability&#34; LIKE &#39;%€%&#39; OR UPPER(&#34;annual_liability&#34;) LIKE &#39;%USD%&#39; OR UPPER(&#34;annual_liability&#34;) LIKE &#39;%EUR%&#39; OR UPPER(&#34;annual_liability&#34;) LIKE &#39;%GBP%&#39;;</code></div>
                             
                           </div>
                         
@@ -3156,9 +3218,9 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-WARN" aria-hidden="true"></span>
                               warn
                             </span>
-                            <code>impossible_or_sentinel_date</code>
+                            <code>impossible_or_sentinel_date</code> &middot; <code>5.0%</code> affected
                             <div class="flaw-meta">[impossible_or_sentinel_date] 52/1000 (5.2%) sampled rows in column &#39;billing_start_date&#39; contain sentinel or impossible dates</div>
-                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;billing_start_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL ELSE CAST(&#34;billing_start_date&#34; AS DATE) END</code></div>
+                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;billing_start_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL ELSE &#34;billing_start_date&#34; END</code></div>
                             
                             <div class="flaw-sql">Audit SQL: <code>SELECT &#34;billing_start_date&#34; FROM &#34;council_tax_accounts&#34; WHERE &#34;billing_start_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;);</code></div>
                             
@@ -3169,11 +3231,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>mixed_date_locales</code>
-                            <div class="flaw-meta">[mixed_date_locales] Column &#39;billing_start_date&#39; mixes date locales across 212/1000 (21.2%) sampled rows (106 DD/MM/YYYY, 106 MM/DD/YYYY)</div>
-                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;billing_start_date&#34; ~ &#39;^\d{4}-\d{2}-\d{2}$&#39; THEN CAST(&#34;billing_start_date&#34; AS DATE) ELSE NULL END</code></div>
+                            <code>mixed_date_locales</code> &middot; <code>100.0%</code> affected
+                            <div class="flaw-meta">[mixed_date_locales] Column &#39;billing_start_date&#39; mixes date locales across 1000/1000 (100.0%) sampled rows (788 YYYY-MM-DD, 106 DD/MM/YYYY, 106 MM/DD/YYYY)</div>
+                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;billing_start_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39; THEN &#34;billing_start_date&#34; ELSE NULL END</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;billing_start_date&#34; FROM &#34;council_tax_accounts&#34; WHERE &#34;billing_start_date&#34; IS NOT NULL;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;billing_start_date&#34; FROM &#34;council_tax_accounts&#34; WHERE &#34;billing_start_date&#34; IS NOT NULL AND (&#34;billing_start_date&#34; LIKE &#39;%/%&#39; OR &#34;billing_start_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39;);</code></div>
                             
                           </div>
                         
@@ -3207,7 +3269,7 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_council_tax_accounts.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: annual_liability:text_currency,billing_start_date:impossible_or_sentinel_date,billing_start_date:mixed_date_locales
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;council_tax_accounts&#39;) }}
@@ -3223,9 +3285,9 @@ sanitized AS (
     
         &#34;band_code&#34; AS &#34;band_code&#34;, -- Direct pass-through (VARCHAR(4))
     
-        CAST(NULLIF(REGEXP_REPLACE(&#34;annual_liability&#34;, &#39;[^0-9.-]&#39;, &#39;&#39;, &#39;g&#39;), &#39;&#39;) AS NUMERIC(18,2)) AS &#34;annual_liability&#34;, -- Sanitized: text_currency -&gt; NUMERIC(18,2)
+        CASE WHEN REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;annual_liability&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) != &#39;&#39; AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;annual_liability&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) NOT GLOB &#39;*[^0-9.-]*&#39; AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;annual_liability&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) NOT IN (&#39;-&#39;, &#39;.&#39;, &#39;-.&#39;) THEN CAST(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;annual_liability&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) AS NUMERIC) ELSE NULL END AS &#34;annual_liability&#34;, -- Sanitized: text_currency -&gt; NUMERIC(18,2)
     
-        CASE WHEN &#34;billing_start_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL WHEN &#34;billing_start_date&#34; ~ &#39;^\d{4}-\d{2}-\d{2}$&#39; THEN CAST(&#34;billing_start_date&#34; AS DATE) ELSE NULL END AS &#34;billing_start_date&#34;, -- Sanitized: impossible_or_sentinel_date, mixed_date_locales -&gt; DATE
+        CASE WHEN &#34;billing_start_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL WHEN &#34;billing_start_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;billing_start_date&#34;, 6, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;billing_start_date&#34;, 9, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;billing_start_date&#34;, 6, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;billing_start_date&#34;, 9, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;billing_start_date&#34;, 6, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;billing_start_date&#34;, 9, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;billing_start_date&#34;, 6, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;billing_start_date&#34;, 9, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;billing_start_date&#34;, 1, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;billing_start_date&#34;, 1, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;billing_start_date&#34;, 1, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN &#34;billing_start_date&#34; ELSE NULL END WHEN &#34;billing_start_date&#34; GLOB &#39;[0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;billing_start_date&#34;, 4, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;billing_start_date&#34;, 1, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;billing_start_date&#34;, 4, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;billing_start_date&#34;, 1, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;billing_start_date&#34;, 4, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;billing_start_date&#34;, 1, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;billing_start_date&#34;, 4, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;billing_start_date&#34;, 1, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;billing_start_date&#34;, 7, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;billing_start_date&#34;, 7, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;billing_start_date&#34;, 7, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN SUBSTR(&#34;billing_start_date&#34;, 7, 4) || &#39;-&#39; || SUBSTR(&#34;billing_start_date&#34;, 4, 2) || &#39;-&#39; || SUBSTR(&#34;billing_start_date&#34;, 1, 2) ELSE NULL END ELSE NULL END AS &#34;billing_start_date&#34;, -- Sanitized: impossible_or_sentinel_date, mixed_date_locales -&gt; DATE
     
         &#34;collector_code&#34; AS &#34;collector_code&#34; -- Direct pass-through (VARCHAR(20))
     
@@ -3305,9 +3367,9 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-WARN" aria-hidden="true"></span>
                               warn
                             </span>
-                            <code>impossible_or_sentinel_date</code>
+                            <code>impossible_or_sentinel_date</code> &middot; <code>7.0%</code> affected
                             <div class="flaw-meta">[impossible_or_sentinel_date] 66/1000 (6.6%) sampled rows in column &#39;reg_date&#39; contain sentinel or impossible dates</div>
-                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;reg_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL ELSE CAST(&#34;reg_date&#34; AS DATE) END</code></div>
+                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;reg_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL ELSE &#34;reg_date&#34; END</code></div>
                             
                             <div class="flaw-sql">Audit SQL: <code>SELECT &#34;reg_date&#34; FROM &#34;electoral_roll_staging&#34; WHERE &#34;reg_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;);</code></div>
                             
@@ -3348,11 +3410,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>postgres_null_byte_poison</code>
+                            <code>postgres_null_byte_poison</code> &middot; <code>5.0%</code> affected
                             <div class="flaw-meta">[postgres_null_byte_poison] 47/1000 (4.7%) sampled rows contain ASCII NUL (0x00) bytes</div>
-                            <div class="flaw-sql">dbt: <code>REPLACE(&#34;raw_import_line&#34;, CHR(0), &#39;&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>REPLACE(&#34;raw_import_line&#34;, CHAR(0), &#39;&#39;)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;raw_import_line&#34; FROM &#34;electoral_roll_staging&#34; WHERE &#34;raw_import_line&#34; LIKE &#39;%&#39; || CHR(0) || &#39;%&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;raw_import_line&#34; FROM &#34;electoral_roll_staging&#34; WHERE INSTR(&#34;raw_import_line&#34;, CHAR(0)) &gt; 0;</code></div>
                             
                           </div>
                         
@@ -3371,7 +3433,7 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_electoral_roll_staging.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: raw_import_line:postgres_null_byte_poison,reg_date:impossible_or_sentinel_date
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;electoral_roll_staging&#39;) }}
@@ -3383,11 +3445,11 @@ sanitized AS (
     
         &#34;ward_code&#34; AS &#34;ward_code&#34;, -- Direct pass-through (VARCHAR(16))
     
-        CASE WHEN &#34;reg_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL ELSE CAST(&#34;reg_date&#34; AS DATE) END AS &#34;reg_date&#34;, -- Sanitized: impossible_or_sentinel_date -&gt; DATE
+        CASE WHEN &#34;reg_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL WHEN &#34;reg_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;reg_date&#34;, 6, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;reg_date&#34;, 9, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;reg_date&#34;, 6, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;reg_date&#34;, 9, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;reg_date&#34;, 6, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;reg_date&#34;, 9, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;reg_date&#34;, 6, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;reg_date&#34;, 9, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;reg_date&#34;, 1, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;reg_date&#34;, 1, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;reg_date&#34;, 1, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN &#34;reg_date&#34; ELSE NULL END WHEN &#34;reg_date&#34; GLOB &#39;[0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;reg_date&#34;, 4, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;reg_date&#34;, 1, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;reg_date&#34;, 4, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;reg_date&#34;, 1, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;reg_date&#34;, 4, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;reg_date&#34;, 1, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;reg_date&#34;, 4, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;reg_date&#34;, 1, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;reg_date&#34;, 7, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;reg_date&#34;, 7, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;reg_date&#34;, 7, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN SUBSTR(&#34;reg_date&#34;, 7, 4) || &#39;-&#39; || SUBSTR(&#34;reg_date&#34;, 4, 2) || &#39;-&#39; || SUBSTR(&#34;reg_date&#34;, 1, 2) ELSE NULL END ELSE NULL END AS &#34;reg_date&#34;, -- Sanitized: impossible_or_sentinel_date -&gt; DATE
     
         &#34;postal_vote_flag&#34; AS &#34;postal_vote_flag&#34;, -- Direct pass-through (VARCHAR(10))
     
-        REPLACE(&#34;raw_import_line&#34;, CHR(0), &#39;&#39;) AS &#34;raw_import_line&#34; -- Sanitized: postgres_null_byte_poison -&gt; TEXT
+        REPLACE(&#34;raw_import_line&#34;, CHAR(0), &#39;&#39;) AS &#34;raw_import_line&#34; -- Sanitized: postgres_null_byte_poison -&gt; TEXT
     
     FROM source
 )
@@ -3398,12 +3460,12 @@ SELECT * FROM sanitized</pre>
         </details>
         
         <details>
-          <summary>housing_benefit_claims &mdash; 42/100 (2800 rows, 7 cols)</summary>
+          <summary>housing_benefit_claims &mdash; 17/100 (2800 rows, 7 cols)</summary>
           <div class="details-body">
             <p>
               pk: <code>[&#39;claim_id&#39;]</code> &middot;
               sampled: <code>1000</code> &middot;
-              score: <code>42/100</code>
+              score: <code>17/100</code>
             </p>
 
             <div class="table-wrap" tabindex="0">
@@ -3500,11 +3562,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-WARN" aria-hidden="true"></span>
                               warn
                             </span>
-                            <code>text_currency</code>
+                            <code>text_currency</code> &middot; <code>100.0%</code> affected
                             <div class="flaw-meta">[text_currency] 1000/1000 (100.0%) sampled rows contain formatted currency strings</div>
-                            <div class="flaw-sql">dbt: <code>CAST(NULLIF(REGEXP_REPLACE(&#34;weekly_award_amt&#34;, &#39;[^0-9.-]&#39;, &#39;&#39;, &#39;g&#39;), &#39;&#39;) AS NUMERIC(18,2))</code></div>
+                            <div class="flaw-sql">dbt: <code>CAST(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;weekly_award_amt&#34;), &#39;$&#39;, &#39;&#39;), &#39;£&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;) AS REAL)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;weekly_award_amt&#34; FROM &#34;housing_benefit_claims&#34; WHERE &#34;weekly_award_amt&#34; ~ &#39;[$£€]&#39; OR &#34;weekly_award_amt&#34; ~* &#39;(USD|EUR|GBP)&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;weekly_award_amt&#34; FROM &#34;housing_benefit_claims&#34; WHERE &#34;weekly_award_amt&#34; LIKE &#39;%$%&#39; OR &#34;weekly_award_amt&#34; LIKE &#39;%£%&#39; OR &#34;weekly_award_amt&#34; LIKE &#39;%€%&#39; OR UPPER(&#34;weekly_award_amt&#34;) LIKE &#39;%USD%&#39; OR UPPER(&#34;weekly_award_amt&#34;) LIKE &#39;%EUR%&#39; OR UPPER(&#34;weekly_award_amt&#34;) LIKE &#39;%GBP%&#39;;</code></div>
                             
                           </div>
                         
@@ -3528,11 +3590,24 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-WARN" aria-hidden="true"></span>
                               warn
                             </span>
-                            <code>impossible_or_sentinel_date</code>
+                            <code>impossible_or_sentinel_date</code> &middot; <code>5.0%</code> affected
                             <div class="flaw-meta">[impossible_or_sentinel_date] 50/1000 (5.0%) sampled rows in column &#39;assessment_date&#39; contain sentinel or impossible dates</div>
-                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;assessment_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL ELSE CAST(&#34;assessment_date&#34; AS DATE) END</code></div>
+                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;assessment_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL ELSE &#34;assessment_date&#34; END</code></div>
                             
                             <div class="flaw-sql">Audit SQL: <code>SELECT &#34;assessment_date&#34; FROM &#34;housing_benefit_claims&#34; WHERE &#34;assessment_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;);</code></div>
+                            
+                          </div>
+                        
+                          <div class="flaw-item">
+                            <span class="status-badge">
+                              <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
+                              critical
+                            </span>
+                            <code>mixed_date_locales</code> &middot; <code>100.0%</code> affected
+                            <div class="flaw-meta">[mixed_date_locales] Column &#39;assessment_date&#39; mixes date locales across 1000/1000 (100.0%) sampled rows (865 YYYY-MM-DD, 135 DD/MM/YYYY)</div>
+                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;assessment_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39; THEN &#34;assessment_date&#34; ELSE NULL END</code></div>
+                            
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;assessment_date&#34; FROM &#34;housing_benefit_claims&#34; WHERE &#34;assessment_date&#34; IS NOT NULL AND (&#34;assessment_date&#34; LIKE &#39;%/%&#39; OR &#34;assessment_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39;);</code></div>
                             
                           </div>
                         
@@ -3556,11 +3631,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>postgres_null_byte_poison</code>
+                            <code>postgres_null_byte_poison</code> &middot; <code>4.0%</code> affected
                             <div class="flaw-meta">[postgres_null_byte_poison] 41/1000 (4.1%) sampled rows contain ASCII NUL (0x00) bytes</div>
-                            <div class="flaw-sql">dbt: <code>REPLACE(&#34;assessor_notes&#34;, CHR(0), &#39;&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>REPLACE(&#34;assessor_notes&#34;, CHAR(0), &#39;&#39;)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;assessor_notes&#34; FROM &#34;housing_benefit_claims&#34; WHERE &#34;assessor_notes&#34; LIKE &#39;%&#39; || CHR(0) || &#39;%&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;assessor_notes&#34; FROM &#34;housing_benefit_claims&#34; WHERE INSTR(&#34;assessor_notes&#34;, CHAR(0)) &gt; 0;</code></div>
                             
                           </div>
                         
@@ -3569,11 +3644,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>shadow_uk_nino</code>
+                            <code>shadow_uk_nino</code> &middot; <code>6.0%</code> affected
                             <div class="flaw-meta">[shadow_uk_nino] 58/1000 (5.8%) sampled rows in column &#39;assessor_notes&#39; match UK National Insurance Number pattern</div>
-                            <div class="flaw-sql">dbt: <code>REGEXP_REPLACE(&#34;assessor_notes&#34;, &#39;(?i)\y(?:QQ|(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-ZQ][A-CEGHJ-NPR-TW-ZQ])\s*\d{2}\s*\d{2}\s*\d{2}\s*[A-D]\y&#39;, &#39;[REDACTED_NINO]&#39;, &#39;g&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>&#34;assessor_notes&#34;</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;assessor_notes&#34; FROM &#34;housing_benefit_claims&#34; WHERE &#34;assessor_notes&#34; ~* &#39;\y[A-Z]{2}\s?[0-9]{2}\s?[0-9]{2}\s?[0-9]{2}\s?[A-D]\y&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;assessor_notes&#34; FROM &#34;housing_benefit_claims&#34; WHERE UPPER(&#34;assessor_notes&#34;) GLOB &#39;*[A-Z][A-Z]*[0-9][0-9]*[0-9][0-9]*[0-9][0-9]*[A-D]*&#39;;</code></div>
                             
                           </div>
                         
@@ -3592,8 +3667,8 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_housing_benefit_claims.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
--- Flaw Signature: assessment_date:impossible_or_sentinel_date,assessor_notes:postgres_null_byte_poison,assessor_notes:shadow_uk_nino,weekly_award_amt:text_currency
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
+-- Flaw Signature: assessment_date:impossible_or_sentinel_date,assessment_date:mixed_date_locales,assessor_notes:postgres_null_byte_poison,assessor_notes:shadow_uk_nino,weekly_award_amt:text_currency
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;housing_benefit_claims&#39;) }}
 ),
@@ -3608,11 +3683,11 @@ sanitized AS (
     
         &#34;claim_ref&#34; AS &#34;claim_ref&#34;, -- Direct pass-through (VARCHAR(32))
     
-        CAST(NULLIF(REGEXP_REPLACE(&#34;weekly_award_amt&#34;, &#39;[^0-9.-]&#39;, &#39;&#39;, &#39;g&#39;), &#39;&#39;) AS NUMERIC(18,2)) AS &#34;weekly_award_amt&#34;, -- Sanitized: text_currency -&gt; NUMERIC(18,2)
+        CASE WHEN REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;weekly_award_amt&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) != &#39;&#39; AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;weekly_award_amt&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) NOT GLOB &#39;*[^0-9.-]*&#39; AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;weekly_award_amt&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) NOT IN (&#39;-&#39;, &#39;.&#39;, &#39;-.&#39;) THEN CAST(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;weekly_award_amt&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) AS NUMERIC) ELSE NULL END AS &#34;weekly_award_amt&#34;, -- Sanitized: text_currency -&gt; NUMERIC(18,2)
     
-        CASE WHEN &#34;assessment_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL ELSE CAST(&#34;assessment_date&#34; AS DATE) END AS &#34;assessment_date&#34;, -- Sanitized: impossible_or_sentinel_date -&gt; DATE
+        CASE WHEN &#34;assessment_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL WHEN &#34;assessment_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;assessment_date&#34;, 6, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;assessment_date&#34;, 9, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;assessment_date&#34;, 6, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;assessment_date&#34;, 9, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;assessment_date&#34;, 6, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;assessment_date&#34;, 9, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;assessment_date&#34;, 6, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;assessment_date&#34;, 9, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;assessment_date&#34;, 1, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;assessment_date&#34;, 1, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;assessment_date&#34;, 1, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN &#34;assessment_date&#34; ELSE NULL END WHEN &#34;assessment_date&#34; GLOB &#39;[0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;assessment_date&#34;, 4, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;assessment_date&#34;, 1, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;assessment_date&#34;, 4, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;assessment_date&#34;, 1, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;assessment_date&#34;, 4, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;assessment_date&#34;, 1, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;assessment_date&#34;, 4, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;assessment_date&#34;, 1, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;assessment_date&#34;, 7, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;assessment_date&#34;, 7, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;assessment_date&#34;, 7, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN SUBSTR(&#34;assessment_date&#34;, 7, 4) || &#39;-&#39; || SUBSTR(&#34;assessment_date&#34;, 4, 2) || &#39;-&#39; || SUBSTR(&#34;assessment_date&#34;, 1, 2) ELSE NULL END ELSE NULL END AS &#34;assessment_date&#34;, -- Sanitized: impossible_or_sentinel_date, mixed_date_locales -&gt; DATE
     
-        REGEXP_REPLACE(REPLACE(&#34;assessor_notes&#34;, CHR(0), &#39;&#39;), &#39;(?i)\y(?:QQ|(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-ZQ][A-CEGHJ-NPR-TW-ZQ])\s*\d{2}\s*\d{2}\s*\d{2}\s*[A-D]\y&#39;, &#39;[REDACTED_NINO]&#39;, &#39;g&#39;) AS &#34;assessor_notes&#34; -- Sanitized: postgres_null_byte_poison, shadow_uk_nino -&gt; TEXT
+        CASE WHEN REPLACE(&#34;assessor_notes&#34;, CHAR(0), &#39;&#39;) GLOB &#39;*[A-Za-z][A-Za-z][0-9][0-9][0-9][0-9][0-9][0-9][A-Da-d]*&#39; THEN &#39;[REDACTED_NINO]&#39; ELSE REPLACE(&#34;assessor_notes&#34;, CHAR(0), &#39;&#39;) END AS &#34;assessor_notes&#34; -- Sanitized: postgres_null_byte_poison, shadow_uk_nino -&gt; TEXT
     
     FROM source
 )
@@ -3651,7 +3726,7 @@ SELECT * FROM sanitized</pre>
                     </td>
                     <td><code>VARCHAR(30)</code></td>
                     <td><code>VARCHAR(255)</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>1%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>0%</code></td>
                     <td>
                       
                         <span class="num-ok">ok</span>
@@ -3681,7 +3756,7 @@ SELECT * FROM sanitized</pre>
                     </td>
                     <td><code>VARCHAR(20)</code></td>
                     <td><code>VARCHAR(255)</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>11%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>10%</code></td>
                     <td>
                       
                         <span class="num-ok">ok</span>
@@ -3720,11 +3795,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>postgres_null_byte_poison</code>
+                            <code>postgres_null_byte_poison</code> &middot; <code>4.0%</code> affected
                             <div class="flaw-meta">[postgres_null_byte_poison] 40/1000 (4.0%) sampled rows contain ASCII NUL (0x00) bytes</div>
-                            <div class="flaw-sql">dbt: <code>REPLACE(&#34;payload_blob&#34;, CHR(0), &#39;&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>REPLACE(&#34;payload_blob&#34;, CHAR(0), &#39;&#39;)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;payload_blob&#34; FROM &#34;legacy_audit_log&#34; WHERE &#34;payload_blob&#34; LIKE &#39;%&#39; || CHR(0) || &#39;%&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;payload_blob&#34; FROM &#34;legacy_audit_log&#34; WHERE INSTR(&#34;payload_blob&#34;, CHAR(0)) &gt; 0;</code></div>
                             
                           </div>
                         
@@ -3743,7 +3818,7 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_legacy_audit_log.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: payload_blob:postgres_null_byte_poison
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;legacy_audit_log&#39;) }}
@@ -3759,7 +3834,7 @@ sanitized AS (
     
         &#34;event_ts&#34; AS &#34;event_ts&#34;, -- Direct pass-through (VARCHAR(40))
     
-        REPLACE(&#34;payload_blob&#34;, CHR(0), &#39;&#39;) AS &#34;payload_blob&#34; -- Sanitized: postgres_null_byte_poison -&gt; TEXT
+        REPLACE(&#34;payload_blob&#34;, CHAR(0), &#39;&#39;) AS &#34;payload_blob&#34; -- Sanitized: postgres_null_byte_poison -&gt; TEXT
     
     FROM source
 )
@@ -3822,11 +3897,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>mixed_date_locales</code>
-                            <div class="flaw-meta">[mixed_date_locales] Column &#39;payment_date&#39; mixes date locales across 250/1000 (25.0%) sampled rows (125 DD/MM/YYYY, 125 MM/DD/YYYY)</div>
-                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;payment_date&#34; ~ &#39;^\d{4}-\d{2}-\d{2}$&#39; THEN CAST(&#34;payment_date&#34; AS DATE) ELSE NULL END</code></div>
+                            <code>mixed_date_locales</code> &middot; <code>100.0%</code> affected
+                            <div class="flaw-meta">[mixed_date_locales] Column &#39;payment_date&#39; mixes date locales across 1000/1000 (100.0%) sampled rows (750 YYYY-MM-DD, 125 DD/MM/YYYY, 125 MM/DD/YYYY)</div>
+                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;payment_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39; THEN &#34;payment_date&#34; ELSE NULL END</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;payment_date&#34; FROM &#34;payment_transactions&#34; WHERE &#34;payment_date&#34; IS NOT NULL;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;payment_date&#34; FROM &#34;payment_transactions&#34; WHERE &#34;payment_date&#34; IS NOT NULL AND (&#34;payment_date&#34; LIKE &#39;%/%&#39; OR &#34;payment_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39;);</code></div>
                             
                           </div>
                         
@@ -3850,11 +3925,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-WARN" aria-hidden="true"></span>
                               warn
                             </span>
-                            <code>text_currency</code>
+                            <code>text_currency</code> &middot; <code>100.0%</code> affected
                             <div class="flaw-meta">[text_currency] 1000/1000 (100.0%) sampled rows contain formatted currency strings</div>
-                            <div class="flaw-sql">dbt: <code>CAST(NULLIF(REGEXP_REPLACE(&#34;amount_paid&#34;, &#39;[^0-9.-]&#39;, &#39;&#39;, &#39;g&#39;), &#39;&#39;) AS NUMERIC(18,2))</code></div>
+                            <div class="flaw-sql">dbt: <code>CAST(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;amount_paid&#34;), &#39;$&#39;, &#39;&#39;), &#39;£&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;) AS REAL)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;amount_paid&#34; FROM &#34;payment_transactions&#34; WHERE &#34;amount_paid&#34; ~ &#39;[$£€]&#39; OR &#34;amount_paid&#34; ~* &#39;(USD|EUR|GBP)&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;amount_paid&#34; FROM &#34;payment_transactions&#34; WHERE &#34;amount_paid&#34; LIKE &#39;%$%&#39; OR &#34;amount_paid&#34; LIKE &#39;%£%&#39; OR &#34;amount_paid&#34; LIKE &#39;%€%&#39; OR UPPER(&#34;amount_paid&#34;) LIKE &#39;%USD%&#39; OR UPPER(&#34;amount_paid&#34;) LIKE &#39;%EUR%&#39; OR UPPER(&#34;amount_paid&#34;) LIKE &#39;%GBP%&#39;;</code></div>
                             
                           </div>
                         
@@ -3884,7 +3959,7 @@ SELECT * FROM sanitized</pre>
                     </td>
                     <td><code>TEXT</code></td>
                     <td><code>TEXT</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>6%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>5%</code></td>
                     <td>
                       
                         
@@ -3893,11 +3968,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>postgres_null_byte_poison</code>
+                            <code>postgres_null_byte_poison</code> &middot; <code>3.0%</code> affected
                             <div class="flaw-meta">[postgres_null_byte_poison] 34/1000 (3.4%) sampled rows contain ASCII NUL (0x00) bytes</div>
-                            <div class="flaw-sql">dbt: <code>REPLACE(&#34;remittance_memo&#34;, CHR(0), &#39;&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>REPLACE(&#34;remittance_memo&#34;, CHAR(0), &#39;&#39;)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;remittance_memo&#34; FROM &#34;payment_transactions&#34; WHERE &#34;remittance_memo&#34; LIKE &#39;%&#39; || CHR(0) || &#39;%&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;remittance_memo&#34; FROM &#34;payment_transactions&#34; WHERE INSTR(&#34;remittance_memo&#34;, CHAR(0)) &gt; 0;</code></div>
                             
                           </div>
                         
@@ -3916,7 +3991,7 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_payment_transactions.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: amount_paid:text_currency,payment_date:mixed_date_locales,remittance_memo:postgres_null_byte_poison
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;payment_transactions&#39;) }}
@@ -3926,13 +4001,13 @@ sanitized AS (
     
         &#34;account_id&#34; AS &#34;account_id&#34;, -- Direct pass-through (INTEGER)
     
-        CASE WHEN &#34;payment_date&#34; ~ &#39;^\d{4}-\d{2}-\d{2}$&#39; THEN CAST(&#34;payment_date&#34; AS DATE) ELSE NULL END AS &#34;payment_date&#34;, -- Sanitized: mixed_date_locales -&gt; DATE
+        CASE WHEN &#34;payment_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL WHEN &#34;payment_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;payment_date&#34;, 6, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;payment_date&#34;, 9, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;payment_date&#34;, 6, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;payment_date&#34;, 9, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;payment_date&#34;, 6, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;payment_date&#34;, 9, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;payment_date&#34;, 6, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;payment_date&#34;, 9, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;payment_date&#34;, 1, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;payment_date&#34;, 1, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;payment_date&#34;, 1, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN &#34;payment_date&#34; ELSE NULL END WHEN &#34;payment_date&#34; GLOB &#39;[0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;payment_date&#34;, 4, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;payment_date&#34;, 1, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;payment_date&#34;, 4, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;payment_date&#34;, 1, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;payment_date&#34;, 4, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;payment_date&#34;, 1, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;payment_date&#34;, 4, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;payment_date&#34;, 1, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;payment_date&#34;, 7, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;payment_date&#34;, 7, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;payment_date&#34;, 7, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN SUBSTR(&#34;payment_date&#34;, 7, 4) || &#39;-&#39; || SUBSTR(&#34;payment_date&#34;, 4, 2) || &#39;-&#39; || SUBSTR(&#34;payment_date&#34;, 1, 2) ELSE NULL END ELSE NULL END AS &#34;payment_date&#34;, -- Sanitized: mixed_date_locales -&gt; DATE
     
-        CAST(NULLIF(REGEXP_REPLACE(&#34;amount_paid&#34;, &#39;[^0-9.-]&#39;, &#39;&#39;, &#39;g&#39;), &#39;&#39;) AS NUMERIC(18,2)) AS &#34;amount_paid&#34;, -- Sanitized: text_currency -&gt; NUMERIC(18,2)
+        CASE WHEN REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;amount_paid&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) != &#39;&#39; AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;amount_paid&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) NOT GLOB &#39;*[^0-9.-]*&#39; AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;amount_paid&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) NOT IN (&#39;-&#39;, &#39;.&#39;, &#39;-.&#39;) THEN CAST(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;amount_paid&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) AS NUMERIC) ELSE NULL END AS &#34;amount_paid&#34;, -- Sanitized: text_currency -&gt; NUMERIC(18,2)
     
         &#34;payment_channel&#34; AS &#34;payment_channel&#34;, -- Direct pass-through (VARCHAR(30))
     
-        REPLACE(&#34;remittance_memo&#34;, CHR(0), &#39;&#39;) AS &#34;remittance_memo&#34; -- Sanitized: postgres_null_byte_poison -&gt; TEXT
+        REPLACE(&#34;remittance_memo&#34;, CHAR(0), &#39;&#39;) AS &#34;remittance_memo&#34; -- Sanitized: postgres_null_byte_poison -&gt; TEXT
     
     FROM source
 )
@@ -4015,11 +4090,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-HIGH" aria-hidden="true"></span>
                               high
                             </span>
-                            <code>cp1252_encoding_ghosts</code>
+                            <code>cp1252_encoding_ghosts</code> &middot; <code>12.0%</code> affected
                             <div class="flaw-meta">[cp1252_encoding_ghosts] 125/1000 (12.5%) sampled rows contain UTF-8/CP1252 mojibake artifacts</div>
-                            <div class="flaw-sql">dbt: <code>REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;address_line1&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHR(65533), &#39;&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;address_line1&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHAR(65533), &#39;&#39;)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;address_line1&#34; FROM &#34;properties&#34; WHERE &#34;address_line1&#34; LIKE &#39;%â%&#39; OR &#34;address_line1&#34; LIKE &#39;%�%&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;address_line1&#34; FROM &#34;properties&#34; WHERE &#34;address_line1&#34; LIKE &#39;%â%&#39; OR &#34;address_line1&#34; LIKE &#39;%&#39; || CHAR(65533) || &#39;%&#39;;</code></div>
                             
                           </div>
                         
@@ -4034,7 +4109,7 @@ SELECT * FROM sanitized</pre>
                     </td>
                     <td><code>VARCHAR(16)</code></td>
                     <td><code>VARCHAR(255)</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>1%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>0%</code></td>
                     <td>
                       
                         <span class="num-ok">ok</span>
@@ -4079,7 +4154,7 @@ SELECT * FROM sanitized</pre>
                     </td>
                     <td><code>TEXT</code></td>
                     <td><code>TEXT</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>2%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>1%</code></td>
                     <td>
                       
                         
@@ -4088,11 +4163,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-HIGH" aria-hidden="true"></span>
                               high
                             </span>
-                            <code>cp1252_encoding_ghosts</code>
+                            <code>cp1252_encoding_ghosts</code> &middot; <code>9.0%</code> affected
                             <div class="flaw-meta">[cp1252_encoding_ghosts] 90/1000 (9.0%) sampled rows contain UTF-8/CP1252 mojibake artifacts</div>
-                            <div class="flaw-sql">dbt: <code>REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;inspection_notes&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHR(65533), &#39;&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;inspection_notes&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHAR(65533), &#39;&#39;)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;inspection_notes&#34; FROM &#34;properties&#34; WHERE &#34;inspection_notes&#34; LIKE &#39;%â%&#39; OR &#34;inspection_notes&#34; LIKE &#39;%�%&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;inspection_notes&#34; FROM &#34;properties&#34; WHERE &#34;inspection_notes&#34; LIKE &#39;%â%&#39; OR &#34;inspection_notes&#34; LIKE &#39;%&#39; || CHAR(65533) || &#39;%&#39;;</code></div>
                             
                           </div>
                         
@@ -4101,11 +4176,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-WARN" aria-hidden="true"></span>
                               warn
                             </span>
-                            <code>overloaded_freetext_column</code>
+                            <code>overloaded_freetext_column</code> &middot; <code>100.0%</code> affected
                             <div class="flaw-meta">[overloaded_freetext_column] 1000/1000 (100.0%) sampled rows in column &#39;inspection_notes&#39; contain packed key:value pairs</div>
                             <div class="flaw-sql">dbt: <code>&#34;inspection_notes&#34;</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;inspection_notes&#34; FROM &#34;properties&#34; WHERE &#34;inspection_notes&#34; ~ &#39;[A-Za-z_]+:[A-Za-z0-9_]+&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;inspection_notes&#34; FROM &#34;properties&#34; WHERE &#34;inspection_notes&#34; GLOB &#39;*[A-Za-z_]:[A-Za-z0-9_]*&#39;;</code></div>
                             
                           </div>
                         
@@ -4124,7 +4199,7 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_properties.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: address_line1:cp1252_encoding_ghosts,inspection_notes:cp1252_encoding_ghosts,inspection_notes:overloaded_freetext_column
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;properties&#39;) }}
@@ -4136,7 +4211,7 @@ sanitized AS (
     
         &#34;uprn&#34; AS &#34;uprn&#34;, -- Direct pass-through (VARCHAR(20))
     
-        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;address_line1&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHR(65533), &#39;&#39;) AS &#34;address_line1&#34;, -- Sanitized: cp1252_encoding_ghosts -&gt; TEXT
+        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;address_line1&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHAR(65533), &#39;&#39;) AS &#34;address_line1&#34;, -- Sanitized: cp1252_encoding_ghosts -&gt; TEXT
     
         &#34;postcode&#34; AS &#34;postcode&#34;, -- Direct pass-through (VARCHAR(16))
     
@@ -4144,7 +4219,7 @@ sanitized AS (
     
         &#34;void_status&#34; AS &#34;void_status&#34;, -- Direct pass-through (VARCHAR(24))
     
-        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;inspection_notes&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHR(65533), &#39;&#39;) AS &#34;inspection_notes&#34; -- Sanitized: cp1252_encoding_ghosts, overloaded_freetext_column -&gt; TEXT
+        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;inspection_notes&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHAR(65533), &#39;&#39;) AS &#34;inspection_notes&#34; -- Sanitized: cp1252_encoding_ghosts, overloaded_freetext_column -&gt; TEXT
     
     FROM source
 )
@@ -4207,11 +4282,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-WARN" aria-hidden="true"></span>
                               warn
                             </span>
-                            <code>text_currency</code>
+                            <code>text_currency</code> &middot; <code>100.0%</code> affected
                             <div class="flaw-meta">[text_currency] 1000/1000 (100.0%) sampled rows contain formatted currency strings</div>
-                            <div class="flaw-sql">dbt: <code>CAST(NULLIF(REGEXP_REPLACE(&#34;balance_amt&#34;, &#39;[^0-9.-]&#39;, &#39;&#39;, &#39;g&#39;), &#39;&#39;) AS NUMERIC(18,2))</code></div>
+                            <div class="flaw-sql">dbt: <code>CAST(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;balance_amt&#34;), &#39;$&#39;, &#39;&#39;), &#39;£&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;) AS REAL)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;balance_amt&#34; FROM &#34;rent_ledger&#34; WHERE &#34;balance_amt&#34; ~ &#39;[$£€]&#39; OR &#34;balance_amt&#34; ~* &#39;(USD|EUR|GBP)&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;balance_amt&#34; FROM &#34;rent_ledger&#34; WHERE &#34;balance_amt&#34; LIKE &#39;%$%&#39; OR &#34;balance_amt&#34; LIKE &#39;%£%&#39; OR &#34;balance_amt&#34; LIKE &#39;%€%&#39; OR UPPER(&#34;balance_amt&#34;) LIKE &#39;%USD%&#39; OR UPPER(&#34;balance_amt&#34;) LIKE &#39;%EUR%&#39; OR UPPER(&#34;balance_amt&#34;) LIKE &#39;%GBP%&#39;;</code></div>
                             
                           </div>
                         
@@ -4226,7 +4301,7 @@ SELECT * FROM sanitized</pre>
                     </td>
                     <td><code>INTEGER</code></td>
                     <td><code>INTEGER</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>1%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>0%</code></td>
                     <td>
                       
                         
@@ -4235,11 +4310,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-HIGH" aria-hidden="true"></span>
                               high
                             </span>
-                            <code>negative_unsigned_field</code>
+                            <code>negative_unsigned_field</code> &middot; <code>12.0%</code> affected
                             <div class="flaw-meta">[negative_unsigned_field] 125/1000 (12.5%) sampled values in unsigned column &#39;arrears_months&#39; are negative</div>
-                            <div class="flaw-sql">dbt: <code>CASE WHEN CAST(&#34;arrears_months&#34; AS NUMERIC) &lt; 0 THEN NULL ELSE CAST(&#34;arrears_months&#34; AS NUMERIC) END</code></div>
+                            <div class="flaw-sql">dbt: <code>CASE WHEN CAST(&#34;arrears_months&#34; AS REAL) &lt; 0 THEN NULL ELSE CAST(&#34;arrears_months&#34; AS REAL) END</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;arrears_months&#34; FROM &#34;rent_ledger&#34; WHERE CAST(&#34;arrears_months&#34; AS NUMERIC) &lt; 0;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;arrears_months&#34; FROM &#34;rent_ledger&#34; WHERE CAST(&#34;arrears_months&#34; AS REAL) &lt; 0;</code></div>
                             
                           </div>
                         
@@ -4273,7 +4348,7 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_rent_ledger.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: arrears_months:negative_unsigned_field,balance_amt:text_currency
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;rent_ledger&#39;) }}
@@ -4283,7 +4358,7 @@ sanitized AS (
     
         &#34;tenancy_id&#34; AS &#34;tenancy_id&#34;, -- Direct pass-through (INTEGER)
     
-        CAST(NULLIF(REGEXP_REPLACE(&#34;balance_amt&#34;, &#39;[^0-9.-]&#39;, &#39;&#39;, &#39;g&#39;), &#39;&#39;) AS NUMERIC(18,2)) AS &#34;balance_amt&#34;, -- Sanitized: text_currency -&gt; NUMERIC(18,2)
+        CASE WHEN REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;balance_amt&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) != &#39;&#39; AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;balance_amt&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) NOT GLOB &#39;*[^0-9.-]*&#39; AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;balance_amt&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) NOT IN (&#39;-&#39;, &#39;.&#39;, &#39;-.&#39;) THEN CAST(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;balance_amt&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) AS NUMERIC) ELSE NULL END AS &#34;balance_amt&#34;, -- Sanitized: text_currency -&gt; NUMERIC(18,2)
     
         CASE WHEN &#34;arrears_months&#34; &lt; 0 THEN NULL ELSE &#34;arrears_months&#34; END AS &#34;arrears_months&#34;, -- Sanitized: negative_unsigned_field -&gt; INTEGER
     
@@ -4376,7 +4451,7 @@ SELECT * FROM sanitized</pre>
                     </td>
                     <td><code>VARCHAR(20)</code></td>
                     <td><code>VARCHAR(255)</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>9%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>8%</code></td>
                     <td>
                       
                         <span class="num-ok">ok</span>
@@ -4406,7 +4481,7 @@ SELECT * FROM sanitized</pre>
                     </td>
                     <td><code>VARCHAR(40)</code></td>
                     <td><code>NUMERIC(18,2)</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>38%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>37%</code></td>
                     <td>
                       
                         
@@ -4415,11 +4490,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-WARN" aria-hidden="true"></span>
                               warn
                             </span>
-                            <code>text_currency</code>
+                            <code>text_currency</code> &middot; <code>100.0%</code> affected
                             <div class="flaw-meta">[text_currency] 1000/1000 (100.0%) sampled rows contain formatted currency strings</div>
-                            <div class="flaw-sql">dbt: <code>CAST(NULLIF(REGEXP_REPLACE(&#34;estimated_cost&#34;, &#39;[^0-9.-]&#39;, &#39;&#39;, &#39;g&#39;), &#39;&#39;) AS NUMERIC(18,2))</code></div>
+                            <div class="flaw-sql">dbt: <code>CAST(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;estimated_cost&#34;), &#39;$&#39;, &#39;&#39;), &#39;£&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;) AS REAL)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;estimated_cost&#34; FROM &#34;repair_work_orders&#34; WHERE &#34;estimated_cost&#34; ~ &#39;[$£€]&#39; OR &#34;estimated_cost&#34; ~* &#39;(USD|EUR|GBP)&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;estimated_cost&#34; FROM &#34;repair_work_orders&#34; WHERE &#34;estimated_cost&#34; LIKE &#39;%$%&#39; OR &#34;estimated_cost&#34; LIKE &#39;%£%&#39; OR &#34;estimated_cost&#34; LIKE &#39;%€%&#39; OR UPPER(&#34;estimated_cost&#34;) LIKE &#39;%USD%&#39; OR UPPER(&#34;estimated_cost&#34;) LIKE &#39;%EUR%&#39; OR UPPER(&#34;estimated_cost&#34;) LIKE &#39;%GBP%&#39;;</code></div>
                             
                           </div>
                         
@@ -4443,11 +4518,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-HIGH" aria-hidden="true"></span>
                               high
                             </span>
-                            <code>cp1252_encoding_ghosts</code>
+                            <code>cp1252_encoding_ghosts</code> &middot; <code>5.0%</code> affected
                             <div class="flaw-meta">[cp1252_encoding_ghosts] 52/1000 (5.2%) sampled rows contain UTF-8/CP1252 mojibake artifacts</div>
-                            <div class="flaw-sql">dbt: <code>REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;dispatch_notes&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHR(65533), &#39;&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;dispatch_notes&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHAR(65533), &#39;&#39;)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;dispatch_notes&#34; FROM &#34;repair_work_orders&#34; WHERE &#34;dispatch_notes&#34; LIKE &#39;%â%&#39; OR &#34;dispatch_notes&#34; LIKE &#39;%�%&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;dispatch_notes&#34; FROM &#34;repair_work_orders&#34; WHERE &#34;dispatch_notes&#34; LIKE &#39;%â%&#39; OR &#34;dispatch_notes&#34; LIKE &#39;%&#39; || CHAR(65533) || &#39;%&#39;;</code></div>
                             
                           </div>
                         
@@ -4466,7 +4541,7 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_repair_work_orders.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: dispatch_notes:cp1252_encoding_ghosts,estimated_cost:text_currency
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;repair_work_orders&#39;) }}
@@ -4484,9 +4559,9 @@ sanitized AS (
     
         &#34;priority_level&#34; AS &#34;priority_level&#34;, -- Direct pass-through (VARCHAR(20))
     
-        CAST(NULLIF(REGEXP_REPLACE(&#34;estimated_cost&#34;, &#39;[^0-9.-]&#39;, &#39;&#39;, &#39;g&#39;), &#39;&#39;) AS NUMERIC(18,2)) AS &#34;estimated_cost&#34;, -- Sanitized: text_currency -&gt; NUMERIC(18,2)
+        CASE WHEN REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;estimated_cost&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) != &#39;&#39; AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;estimated_cost&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) NOT GLOB &#39;*[^0-9.-]*&#39; AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;estimated_cost&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) NOT IN (&#39;-&#39;, &#39;.&#39;, &#39;-.&#39;) THEN CAST(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(&#34;estimated_cost&#34;), &#39;£&#39;, &#39;&#39;), &#39;$&#39;, &#39;&#39;), &#39;€&#39;, &#39;&#39;), &#39;,&#39;, &#39;&#39;), &#39; &#39;, &#39;&#39;) AS NUMERIC) ELSE NULL END AS &#34;estimated_cost&#34;, -- Sanitized: text_currency -&gt; NUMERIC(18,2)
     
-        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;dispatch_notes&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHR(65533), &#39;&#39;) AS &#34;dispatch_notes&#34; -- Sanitized: cp1252_encoding_ghosts -&gt; TEXT
+        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;dispatch_notes&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHAR(65533), &#39;&#39;) AS &#34;dispatch_notes&#34; -- Sanitized: cp1252_encoding_ghosts -&gt; TEXT
     
     FROM source
 )
@@ -4584,11 +4659,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>mixed_date_locales</code>
-                            <div class="flaw-meta">[mixed_date_locales] Column &#39;referral_date&#39; mixes date locales across 300/900 (33.3%) sampled rows (150 DD/MM/YYYY, 150 MM/DD/YYYY)</div>
-                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;referral_date&#34; ~ &#39;^\d{4}-\d{2}-\d{2}$&#39; THEN CAST(&#34;referral_date&#34; AS DATE) ELSE NULL END</code></div>
+                            <code>mixed_date_locales</code> &middot; <code>100.0%</code> affected
+                            <div class="flaw-meta">[mixed_date_locales] Column &#39;referral_date&#39; mixes date locales across 900/900 (100.0%) sampled rows (600 YYYY-MM-DD, 150 DD/MM/YYYY, 150 MM/DD/YYYY)</div>
+                            <div class="flaw-sql">dbt: <code>CASE WHEN &#34;referral_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39; THEN &#34;referral_date&#34; ELSE NULL END</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;referral_date&#34; FROM &#34;safeguarding_referrals&#34; WHERE &#34;referral_date&#34; IS NOT NULL;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;referral_date&#34; FROM &#34;safeguarding_referrals&#34; WHERE &#34;referral_date&#34; IS NOT NULL AND (&#34;referral_date&#34; LIKE &#39;%/%&#39; OR &#34;referral_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39;);</code></div>
                             
                           </div>
                         
@@ -4618,7 +4693,7 @@ SELECT * FROM sanitized</pre>
                     </td>
                     <td><code>TEXT</code></td>
                     <td><code>TEXT</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>15%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>14%</code></td>
                     <td>
                       
                         
@@ -4627,11 +4702,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-HIGH" aria-hidden="true"></span>
                               high
                             </span>
-                            <code>cp1252_encoding_ghosts</code>
+                            <code>cp1252_encoding_ghosts</code> &middot; <code>14.0%</code> affected
                             <div class="flaw-meta">[cp1252_encoding_ghosts] 128/900 (14.2%) sampled rows contain UTF-8/CP1252 mojibake artifacts</div>
-                            <div class="flaw-sql">dbt: <code>REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;case_summary&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHR(65533), &#39;&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;case_summary&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHAR(65533), &#39;&#39;)</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;case_summary&#34; FROM &#34;safeguarding_referrals&#34; WHERE &#34;case_summary&#34; LIKE &#39;%â%&#39; OR &#34;case_summary&#34; LIKE &#39;%�%&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;case_summary&#34; FROM &#34;safeguarding_referrals&#34; WHERE &#34;case_summary&#34; LIKE &#39;%â%&#39; OR &#34;case_summary&#34; LIKE &#39;%&#39; || CHAR(65533) || &#39;%&#39;;</code></div>
                             
                           </div>
                         
@@ -4640,11 +4715,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-CRITICAL" aria-hidden="true"></span>
                               critical
                             </span>
-                            <code>shadow_nhs_number</code>
+                            <code>shadow_nhs_number</code> &middot; <code>14.0%</code> affected
                             <div class="flaw-meta">[shadow_nhs_number] 128/900 (14.2%) sampled rows in column &#39;case_summary&#39; match Modulus-11 verified UK NHS Number pattern</div>
-                            <div class="flaw-sql">dbt: <code>REGEXP_REPLACE(&#34;case_summary&#34;, &#39;\y\d{3}\s?\d{3}\s?\d{4}\y&#39;, &#39;[REDACTED_NHS]&#39;, &#39;g&#39;)</code></div>
+                            <div class="flaw-sql">dbt: <code>&#34;case_summary&#34;</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;case_summary&#34; FROM &#34;safeguarding_referrals&#34; WHERE &#34;case_summary&#34; ~ &#39;\y[0-9]{3}\s?[0-9]{3}\s?[0-9]{4}\y&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;case_summary&#34; FROM &#34;safeguarding_referrals&#34; WHERE &#34;case_summary&#34; GLOB &#39;*[0-9][0-9][0-9]*[0-9][0-9][0-9]*[0-9][0-9][0-9][0-9]*&#39;;</code></div>
                             
                           </div>
                         
@@ -4663,7 +4738,7 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_safeguarding_referrals.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: case_summary:cp1252_encoding_ghosts,case_summary:shadow_nhs_number,referral_date:mixed_date_locales
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;safeguarding_referrals&#39;) }}
@@ -4677,11 +4752,11 @@ sanitized AS (
     
         &#34;property_id&#34; AS &#34;property_id&#34;, -- Direct pass-through (INTEGER)
     
-        CASE WHEN &#34;referral_date&#34; ~ &#39;^\d{4}-\d{2}-\d{2}$&#39; THEN CAST(&#34;referral_date&#34; AS DATE) ELSE NULL END AS &#34;referral_date&#34;, -- Sanitized: mixed_date_locales -&gt; DATE
+        CASE WHEN &#34;referral_date&#34; IN (&#39;1900-01-01&#39;, &#39;1970-01-01&#39;, &#39;9999-12-31&#39;, &#39;0000-00-00&#39;) THEN NULL WHEN &#34;referral_date&#34; GLOB &#39;[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;referral_date&#34;, 6, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;referral_date&#34;, 9, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;referral_date&#34;, 6, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;referral_date&#34;, 9, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;referral_date&#34;, 6, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;referral_date&#34;, 9, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;referral_date&#34;, 6, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;referral_date&#34;, 9, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;referral_date&#34;, 1, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;referral_date&#34;, 1, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;referral_date&#34;, 1, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN &#34;referral_date&#34; ELSE NULL END WHEN &#34;referral_date&#34; GLOB &#39;[0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9]&#39; THEN CASE WHEN (CAST(SUBSTR(&#34;referral_date&#34;, 4, 2) AS INTEGER) BETWEEN 1 AND 12 AND CAST(SUBSTR(&#34;referral_date&#34;, 1, 2) AS INTEGER) &gt;= 1 AND ((CAST(SUBSTR(&#34;referral_date&#34;, 4, 2) AS INTEGER) IN (1, 3, 5, 7, 8, 10, 12) AND CAST(SUBSTR(&#34;referral_date&#34;, 1, 2) AS INTEGER) &lt;= 31) OR (CAST(SUBSTR(&#34;referral_date&#34;, 4, 2) AS INTEGER) IN (4, 6, 9, 11) AND CAST(SUBSTR(&#34;referral_date&#34;, 1, 2) AS INTEGER) &lt;= 30) OR (CAST(SUBSTR(&#34;referral_date&#34;, 4, 2) AS INTEGER) = 2 AND CAST(SUBSTR(&#34;referral_date&#34;, 1, 2) AS INTEGER) &lt;= CASE WHEN (CAST(SUBSTR(&#34;referral_date&#34;, 7, 4) AS INTEGER) % 4 = 0 AND CAST(SUBSTR(&#34;referral_date&#34;, 7, 4) AS INTEGER) % 100 != 0) OR (CAST(SUBSTR(&#34;referral_date&#34;, 7, 4) AS INTEGER) % 400 = 0) THEN 29 ELSE 28 END))) THEN SUBSTR(&#34;referral_date&#34;, 7, 4) || &#39;-&#39; || SUBSTR(&#34;referral_date&#34;, 4, 2) || &#39;-&#39; || SUBSTR(&#34;referral_date&#34;, 1, 2) ELSE NULL END ELSE NULL END AS &#34;referral_date&#34;, -- Sanitized: mixed_date_locales -&gt; DATE
     
         &#34;risk_tier&#34; AS &#34;risk_tier&#34;, -- Direct pass-through (VARCHAR(20))
     
-        REGEXP_REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;case_summary&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHR(65533), &#39;&#39;), &#39;\y\d{3}\s?\d{3}\s?\d{4}\y&#39;, &#39;[REDACTED_NHS]&#39;, &#39;g&#39;) AS &#34;case_summary&#34; -- Sanitized: cp1252_encoding_ghosts, shadow_nhs_number -&gt; TEXT
+        CASE WHEN REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;case_summary&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHAR(65533), &#39;&#39;) GLOB &#39;*[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*&#39; OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;case_summary&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHAR(65533), &#39;&#39;) GLOB &#39;*[0-9][0-9][0-9] [0-9][0-9][0-9] [0-9][0-9][0-9][0-9]*&#39; THEN &#39;[REDACTED_NHS]&#39; ELSE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(&#34;case_summary&#34;, &#39;â€™&#39;, &#39;&#39;&#39;&#39;), &#39;â€“&#39;, &#39;-&#39;), &#39;â€œ&#39;, &#39;&#34;&#39;), &#39;Ã©&#39;, &#39;é&#39;), &#39;Ã£&#39;, &#39;ã&#39;), CHAR(65533), &#39;&#39;) END AS &#34;case_summary&#34; -- Sanitized: cp1252_encoding_ghosts, shadow_nhs_number -&gt; TEXT
     
     FROM source
 )
@@ -4774,7 +4849,7 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_staff.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: clean
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;staff&#39;) }}
@@ -4845,7 +4920,7 @@ SELECT * FROM sanitized</pre>
                     </td>
                     <td><code>INTEGER</code></td>
                     <td><code>INTEGER</code></td>
-                    <td class="num-cell"><code>0%</code> / <code>20%</code></td>
+                    <td class="num-cell"><code>0%</code> / <code>19%</code></td>
                     <td>
                       
                         <span class="num-ok">ok</span>
@@ -4884,11 +4959,11 @@ SELECT * FROM sanitized</pre>
                               <span class="status-dot dot-WARN" aria-hidden="true"></span>
                               warn
                             </span>
-                            <code>overloaded_freetext_column</code>
+                            <code>overloaded_freetext_column</code> &middot; <code>100.0%</code> affected
                             <div class="flaw-meta">[overloaded_freetext_column] 1000/1000 (100.0%) sampled rows in column &#39;tenancy_memo&#39; contain packed key:value pairs</div>
                             <div class="flaw-sql">dbt: <code>&#34;tenancy_memo&#34;</code></div>
                             
-                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;tenancy_memo&#34; FROM &#34;tenancies&#34; WHERE &#34;tenancy_memo&#34; ~ &#39;[A-Za-z_]+:[A-Za-z0-9_]+&#39;;</code></div>
+                            <div class="flaw-sql">Audit SQL: <code>SELECT &#34;tenancy_memo&#34; FROM &#34;tenancies&#34; WHERE &#34;tenancy_memo&#34; GLOB &#39;*[A-Za-z_]:[A-Za-z0-9_]*&#39;;</code></div>
                             
                           </div>
                         
@@ -4907,7 +4982,7 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_tenancies.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: tenancy_memo:overloaded_freetext_column
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;tenancies&#39;) }}
@@ -5029,7 +5104,7 @@ SELECT * FROM sanitized</pre>
                 <span class="code-title">stg_wards.sql</span>
                 <button type="button" class="btn copy-btn">Copy SQL</button>
               </div>
-              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.0
+              <pre tabindex="0">-- Auto-generated by SchemaFirst Migration Readiness Compiler v2.3.0
 -- Flaw Signature: clean
 WITH source AS (
     SELECT * FROM {{ source(&#39;legacy_source&#39;, &#39;wards&#39;) }}
@@ -5057,7 +5132,7 @@ SELECT * FROM sanitized</pre>
       
     </main>
 
-    <footer>Generated by SchemaFirst (read-only schema audit)</footer>
+    <footer>Generated by SchemaFirst v2.3.0 (read-only schema audit) — Need a Pre-Migration Cutover Kit? Email a redacted profile.json to audit@parkanore.com for a free 10-min async teardown.</footer>
   </div>
 
   <script>

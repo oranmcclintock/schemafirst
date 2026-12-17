@@ -1,22 +1,26 @@
 """
 profiler.py
 ===========
-Deterministic Read-Only Profiler & Shadow FK Engine (v2.0).
+Deterministic Read-Only Profiler & Shadow FK Engine (v2.3.0).
 Features:
-  - Dialect-agnostic schema reflection (PostgreSQL, MSSQL, Oracle, SQLite)
-  - Safe credential masking with sqlalchemy.engine.make_url
+  - Dialect-agnostic read-only schema reflection (PostgreSQL, MSSQL, Oracle, SQLite)
+  - Safe credential & query-param masking with sqlalchemy.engine.make_url
   - Bounded memory sampling with SQLAlchemy Core
   - In-database SQL pushdown for dangling foreign key checks (anti-OOM)
   - Empirical Shadow Foreign Key inference engine
   - AWS DMS CDC replication blocker audit
   - Mathematical readiness scoring and remediation effort estimation
-  - Emits profile.json strictly adhering to SchemaFirst v2.0 Data Contract
+  - Emits profile.json strictly adhering to SchemaFirst v2.3.0 Data Contract
 """
 from __future__ import annotations
 
 import json
 import os
+import re
+import sqlite3
+from collections import Counter
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 import networkx as nx
@@ -25,30 +29,113 @@ from sqlalchemy import func, inspect, select
 
 import flaw_catalog as fc
 
+SENSITIVE_QUERY_KEYS = frozenset({
+    "password",
+    "sslpassword",
+    "passfile",
+    "token",
+    "apikey",
+    "api_key",
+    "secret",
+    "access_token",
+    "auth",
+    "pwd",
+    "key",
+})
+
+_CODE_PREFIX_RE = re.compile(r"^([A-Za-z]{2,10}[-_/])[A-Za-z0-9]")
+
 
 def mask_db_url(db_url: str) -> str:
-    """Safely masks passwords and sensitive credentials in database URLs."""
+    """Safely masks passwords and sensitive query parameters in database URLs."""
     try:
         url_obj = sa.engine.make_url(db_url)
-        return url_obj.render_as_string(hide_password=True)
+        if url_obj.query:
+            redacted_query: dict[str, Any] = {}
+            for k, v in url_obj.query.items():
+                if k.lower() in SENSITIVE_QUERY_KEYS:
+                    if isinstance(v, (list, tuple)):
+                        redacted_query[k] = ["***" for _ in v]
+                    else:
+                        redacted_query[k] = "***"
+                else:
+                    redacted_query[k] = v
+            url_obj = url_obj.set(query=redacted_query)
+        rendered = url_obj.render_as_string(hide_password=True)
+        return rendered.replace("%2A%2A%2A", "***")
     except (sa.exc.ArgumentError, ValueError):
-        # Fallback regex masking if URL cannot be parsed by SQLAlchemy
-        import re
-        return re.sub(r":([^/@:]+)@", ":***@", db_url)
+        masked = re.sub(r":([^/@:]+)@", ":***@", db_url)
+        keys_pat = "|".join(sorted(SENSITIVE_QUERY_KEYS))
+        masked = re.sub(rf"(?i)([?&](?:{keys_pat})=)[^&]+", r"\1***", masked)
+        return masked
 
 
-def reflect_schema(db_url: str) -> tuple[sa.Engine, Any, sa.MetaData]:
-    """Reflects schema using SQLAlchemy Core."""
-    engine = sa.create_engine(db_url)
+def _get_table_obj(metadata: sa.MetaData, table_name: str, schema: str | None = None) -> sa.Table | None:
+    """Resolves a reflected SQLAlchemy Table by optional schema-qualified key or bare name."""
+    if schema:
+        tbl = metadata.tables.get(f"{schema}.{table_name}")
+        if tbl is not None:
+            return tbl
+    return metadata.tables.get(table_name)
+
+
+def reflect_schema(
+    db_url: str,
+    schema: str | None = None,
+    statement_timeout_ms: int = 30000,
+) -> tuple[sa.Engine, Any, sa.MetaData]:
+    """Reflects schema using SQLAlchemy Core with strict read-only connection enforcement."""
+    url_obj = sa.engine.url.make_url(db_url)
+    backend = url_obj.get_backend_name()
+
+    if backend == "sqlite":
+        if url_obj.database in (None, "", ":memory:"):
+            engine = sa.create_engine(db_url)
+        else:
+            db_path = Path(url_obj.database)
+            if not db_path.exists():
+                raise FileNotFoundError(f"SQLite database not found: {url_obj.database}")
+            resolved_uri = f"file:{db_path.resolve()}?mode=ro"
+            engine = sa.create_engine(
+                "sqlite://",
+                creator=lambda: sqlite3.connect(resolved_uri, uri=True),
+            )
+
+        @sa.event.listens_for(engine, "connect")
+        def _set_sqlite_query_only(dbapi_conn: Any, _connection_record: Any) -> None:
+            cursor = dbapi_conn.cursor()
+            try:
+                cursor.execute("PRAGMA query_only = ON")
+            finally:
+                cursor.close()
+    elif backend == "postgresql":
+        engine = sa.create_engine(
+            db_url,
+            connect_args={
+                "options": (
+                    f"-c default_transaction_read_only=on "
+                    f"-c statement_timeout={int(statement_timeout_ms)}"
+                )
+            },
+        )
+    else:
+        engine = sa.create_engine(db_url)
+
     inspector = inspect(engine)
     metadata = sa.MetaData()
-    metadata.reflect(bind=engine)
+    metadata.reflect(bind=engine, schema=schema)
     return engine, inspector, metadata
 
 
-def sample_rows(engine: sa.Engine, metadata: sa.MetaData, table_name: str, limit: int = 1000) -> list[dict[str, Any]]:
+def sample_rows(
+    engine: sa.Engine,
+    metadata: sa.MetaData,
+    table_name: str,
+    limit: int = 1000,
+    schema: str | None = None,
+) -> list[dict[str, Any]]:
     """Dialect-safe bounded row sampling using SQLAlchemy Core select(table).limit(n)."""
-    table_obj = metadata.tables.get(table_name)
+    table_obj = _get_table_obj(metadata, table_name, schema=schema)
     if table_obj is None:
         return []
     stmt = select(table_obj).limit(limit)
@@ -57,9 +144,38 @@ def sample_rows(engine: sa.Engine, metadata: sa.MetaData, table_name: str, limit
         return [dict(r) for r in result.mappings().fetchall()]
 
 
-def get_table_row_count(engine: sa.Engine, metadata: sa.MetaData, table_name: str) -> int:
-    """Calculates row count estimate using COUNT(*)."""
-    table_obj = metadata.tables.get(table_name)
+def get_table_row_count(
+    engine: sa.Engine,
+    metadata: sa.MetaData,
+    table_name: str,
+    schema: str | None = None,
+) -> int:
+    """Calculates row count estimate using pg_class.reltuples on PostgreSQL or COUNT(*) fallback."""
+    if engine.dialect.name == "postgresql":
+        try:
+            with engine.connect() as conn:
+                if schema:
+                    stmt = sa.text(
+                        "SELECT c.reltuples::bigint "
+                        "FROM pg_class c "
+                        "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                        "WHERE n.nspname = :schema AND c.relname = :table"
+                    )
+                    est = conn.execute(stmt, {"schema": schema, "table": table_name}).scalar()
+                else:
+                    stmt = sa.text(
+                        "SELECT c.reltuples::bigint "
+                        "FROM pg_class c "
+                        "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                        "WHERE n.nspname = current_schema() AND c.relname = :table"
+                    )
+                    est = conn.execute(stmt, {"table": table_name}).scalar()
+                if est is not None and int(est) >= 0:
+                    return int(est)
+        except sa.exc.SQLAlchemyError:
+            pass
+
+    table_obj = _get_table_obj(metadata, table_name, schema=schema)
     if table_obj is None:
         return 0
     try:
@@ -78,14 +194,15 @@ def check_dangling_fks(
     parent_table_name: str,
     rcol: str,
     is_inferred: bool = False,
+    schema: str | None = None,
 ) -> dict[str, Any] | None:
     """
     Pushes dangling foreign key verification down to SQL via outer joins,
     avoiding in-memory loading of unbounded parent primary keys.
     Returns strictly Zero-PII counts (orphan_row_count and distinct_orphan_keys).
     """
-    child_table = metadata.tables.get(child_table_name)
-    parent_table = metadata.tables.get(parent_table_name)
+    child_table = _get_table_obj(metadata, child_table_name, schema=schema)
+    parent_table = _get_table_obj(metadata, parent_table_name, schema=schema)
     if child_table is None or parent_table is None:
         return None
     if ccol not in child_table.c or rcol not in parent_table.c:
@@ -155,6 +272,19 @@ def extract_stem(col_name: str, suffixes: list[str], min_stem_len: int = 3) -> s
     return c_lower
 
 
+def _has_shared_code_pattern(child_vals: set[Any], parent_vals: set[Any]) -> bool:
+    """Returns True when both value sets are predominantly non-numeric strings sharing a code prefix (e.g. STF-)."""
+    c_strs = [v for v in child_vals if isinstance(v, str) and v.strip()]
+    p_strs = [v for v in parent_vals if isinstance(v, str) and v.strip()]
+    if not c_strs or not p_strs:
+        return False
+    if len(c_strs) / len(child_vals) < 0.8 or len(p_strs) / len(parent_vals) < 0.8:
+        return False
+    c_prefixes = {m.group(1).upper() for s in c_strs if (m := _CODE_PREFIX_RE.match(s.strip()))}
+    p_prefixes = {m.group(1).upper() for s in p_strs if (m := _CODE_PREFIX_RE.match(s.strip()))}
+    return bool(c_prefixes and p_prefixes and (c_prefixes & p_prefixes))
+
+
 def infer_foreign_keys(
     engine: sa.Engine,
     metadata: sa.MetaData,
@@ -162,16 +292,22 @@ def infer_foreign_keys(
     declared_fks: dict[str, list[dict[str, Any]]],
     samples_by_table: dict[str, list[dict[str, Any]]],
     rules: dict,
+    inspector: Any = None,
+    schema: str | None = None,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, list[dict[str, Any]]]]:
     """
     Empirical Shadow Foreign Key inference engine:
-    Discovers unconstrained relational dependencies by matching stems/suffixes and sample overlaps.
+    Discovers unconstrained relational dependencies against declared single-column PKs
+    and UNIQUE-backed columns using stem/synonym/code-pattern heuristics and sample overlaps.
     Returns (inferred_fks_by_table, dangling_findings_by_table).
     """
     fk_cfg = rules.get("fk_inference", {})
     suffixes = fk_cfg.get("id_suffixes", ["_id", "_ref", "_code", "_no", "_num", "_key", "_fk"])
     min_stem_len = fk_cfg.get("min_stem_length", 3)
     min_overlap = fk_cfg.get("min_overlap_ratio", 0.80)
+
+    if inspector is None:
+        inspector = inspect(engine)
 
     # Build declared FK lookup {(child_table, child_col): True}
     covered_declared: set[tuple[str, str]] = set()
@@ -181,25 +317,46 @@ def infer_foreign_keys(
             if c_cols:
                 covered_declared.add((t, c_cols[0]))
 
-    # Gather candidate parent columns (single PKs or unique/key columns) with non-null sample sets
-    parent_candidates: dict[tuple[str, str], set[Any]] = {}
+    # Gather candidate parent columns STRICTLY restricted to declared single-column PKs
+    # or single-column UNIQUE constraints / UNIQUE indexes.
+    parent_candidates: dict[tuple[str, str], tuple[set[Any], bool]] = {}
     for p_table in table_names:
-        table_obj = metadata.tables.get(p_table)
+        table_obj = _get_table_obj(metadata, p_table, schema=schema)
         if table_obj is None:
             continue
         p_samples = samples_by_table.get(p_table, [])
         pk_cols = [c.name for c in table_obj.primary_key.columns] if table_obj.primary_key is not None else []
+        single_pk_col = pk_cols[0] if len(pk_cols) == 1 else None
+
+        unique_cols: set[str] = set()
+        try:
+            for uc in inspector.get_unique_constraints(p_table, schema=schema) or []:
+                u_cols = uc.get("column_names") or []
+                if len(u_cols) == 1:
+                    unique_cols.add(u_cols[0])
+        except (sa.exc.SQLAlchemyError, NotImplementedError):
+            pass
+        try:
+            for idx in inspector.get_indexes(p_table, schema=schema) or []:
+                if idx.get("unique"):
+                    i_cols = idx.get("column_names") or []
+                    if len(i_cols) == 1:
+                        unique_cols.add(i_cols[0])
+        except (sa.exc.SQLAlchemyError, NotImplementedError):
+            pass
+
         for c in table_obj.columns:
             cname = c.name
-            is_pk = cname in pk_cols
-            has_suffix = any(cname.lower().endswith(sfx) for sfx in suffixes)
-            if is_pk or has_suffix:
-                try:
-                    non_null_vals = {r[cname] for r in p_samples if r.get(cname) is not None}
-                except TypeError:
-                    non_null_vals = {str(r[cname]) for r in p_samples if r.get(cname) is not None}
-                if non_null_vals:
-                    parent_candidates[(p_table, cname)] = non_null_vals
+            is_single_pk = cname == single_pk_col
+            is_unique = cname in unique_cols or bool(getattr(c, "unique", False))
+            if not (is_single_pk or is_unique):
+                continue
+            try:
+                non_null_vals = {r[cname] for r in p_samples if r.get(cname) is not None}
+            except TypeError:
+                non_null_vals = {str(r[cname]) for r in p_samples if r.get(cname) is not None}
+            if non_null_vals:
+                parent_candidates[(p_table, cname)] = (non_null_vals, is_single_pk)
 
     inferred_by_table: dict[str, list[dict[str, Any]]] = {t: [] for t in table_names}
     dangling_by_table: dict[str, list[dict[str, Any]]] = {t: [] for t in table_names}
@@ -216,7 +373,7 @@ def infer_foreign_keys(
 
     for c_table in table_names:
         c_samples = samples_by_table.get(c_table, [])
-        table_obj = metadata.tables.get(c_table)
+        table_obj = _get_table_obj(metadata, c_table, schema=schema)
         if table_obj is None:
             continue
 
@@ -241,51 +398,73 @@ def infer_foreign_keys(
                 continue
 
             best_match: dict[str, Any] | None = None
-            highest_score: float = 0.0
+            best_rank: tuple[int, int, float, str, str] | None = None
 
-            for (p_table, p_col), p_vals in parent_candidates.items():
+            for (p_table, p_col), (p_vals, p_is_pk) in parent_candidates.items():
                 if p_table == c_table:
                     continue  # skip self-reference in inference heuristic for safety
 
                 p_stem = extract_stem(p_col, suffixes, min_stem_len)
                 p_table_clean = p_table.lower()
 
-                # Check naming alignment heuristics
-                name_match = False
+                # Check naming alignment heuristics (tiered, no bare suffix_match)
+                match_tier = 0
                 match_reason_str = ""
 
                 # 1. Direct column name match (e.g. citizen_id == citizen_id)
                 if c_col.lower() == p_col.lower():
-                    name_match = True
+                    match_tier = 4
                     match_reason_str = "exact_column_name_match"
                 # 2. Stem matches parent table name (singular/plural)
-                elif c_stem == p_table_clean or c_stem + "s" == p_table_clean or c_stem.rstrip("s") == p_table_clean:
-                    name_match = True
+                elif (
+                    c_stem == p_table_clean
+                    or c_stem + "s" == p_table_clean
+                    or c_stem.rstrip("s") == p_table_clean
+                ):
+                    match_tier = 3
                     match_reason_str = "table_stem_match"
                 # 3. Domain synonyms match (e.g. officer -> staff)
                 elif c_stem in stem_synonyms and p_table_clean in stem_synonyms[c_stem]:
-                    name_match = True
+                    match_tier = 3
                     match_reason_str = f"domain_synonym_match ({c_stem} -> {p_table})"
-                # 4. Both end with identical suffix and stems match
+                # 4. Stems match
                 elif c_stem == p_stem:
-                    name_match = True
+                    match_tier = 2
                     match_reason_str = "column_stem_match"
-                # 5. Same suffix and both parent/child share common string patterns
-                elif any(c_col.lower().endswith(s) and p_col.lower().endswith(s) for s in suffixes):
-                    name_match = True
-                    match_reason_str = "suffix_match"
+                # 5. High-signal non-numeric code-pattern overlap (e.g. STF- prefix)
+                elif _has_shared_code_pattern(child_vals, p_vals):
+                    match_tier = 1
+                    match_reason_str = "code_pattern_match"
 
-                if not name_match:
+                if match_tier == 0:
                     continue
 
                 overlap_count = len(child_vals & p_vals)
                 overlap_ratio = overlap_count / len(child_vals)
 
                 if overlap_ratio >= float(min_overlap):
-                    conf = min(0.99, max(0.70, overlap_ratio * 0.95 + (0.05 if "stem" in match_reason_str else 0.0)))
-                    score = overlap_ratio * (1.2 if "table_stem" in match_reason_str or "domain_synonym" in match_reason_str else 1.0)
-                    if score > highest_score:
-                        highest_score = score
+                    conf = min(
+                        0.99,
+                        max(0.70, overlap_ratio * 0.95 + (0.05 if match_tier >= 2 else 0.0)),
+                    )
+                    # Deterministic tie-breaking:
+                    # 1. declared PK > unique index
+                    # 2. higher match tier
+                    # 3. higher overlap ratio
+                    # 4. lexicographically smaller parent table / column
+                    is_better = False
+                    if best_rank is None:
+                        is_better = True
+                    else:
+                        cand_primary = (1 if p_is_pk else 0, match_tier, overlap_ratio)
+                        best_primary = best_rank[:3]
+                        if cand_primary > best_primary or (
+                            cand_primary == best_primary and (p_table, p_col) < (best_rank[3], best_rank[4])
+                        ):
+                            is_better = True
+
+                    if is_better:
+                        best_rank = (1 if p_is_pk else 0, match_tier, overlap_ratio, p_table, p_col)
                         best_match = {
                             "child_table": c_table,
                             "child_col": c_col,
@@ -306,6 +485,7 @@ def infer_foreign_keys(
                     best_match["parent_table"],
                     best_match["parent_col"],
                     is_inferred=True,
+                    schema=schema,
                 )
                 if dangling:
                     dangling_by_table[c_table].append(dangling)
@@ -374,7 +554,7 @@ def audit_dms_table_blockers(
         # Promote critical column flaws into DMS blockers (sanitized rule/count-level description only)
         for f in c_prof.get("flaws", []):
             if f["flaw_id"] in {"postgres_null_byte_poison", "cp1252_encoding_ghosts", "legacy_proprietary_datatype"}:
-                rate_pct = round(float(f.get("affected_rate", 0.0)) * 100.0, 1)
+                rate_pct = float(f.get("affected_rate", 0.0)) * 100.0
                 sanitized_desc = (
                     f"[{f['flaw_id']}] Column '{col_name}' triggered DMS replication blocker "
                     f"({rate_pct:.1f}% affected sample rate)."
@@ -397,20 +577,23 @@ def profile_column(
     is_pk: bool,
     sample_rows_list: list[dict[str, Any]],
     rules: dict,
+    is_composite_pk: bool = False,
+    is_fk: bool = False,
+    dialect: str = "sqlite",
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Profiles a single column for statistical rates and corruption flaws."""
     values = [r.get(col_name) for r in sample_rows_list]
     total_samples = len(sample_rows_list)
 
     null_count = sum(1 for v in values if v is None)
-    null_rate = round(null_count / max(total_samples, 1), 2)
+    null_rate = round(null_count / max(total_samples, 1), 4)
 
     non_null_values = [v for v in values if v is not None]
     try:
         distinct_count = len(set(non_null_values))
     except TypeError:
         distinct_count = len({str(v) for v in non_null_values})
-    distinct_rate = round(distinct_count / max(len(non_null_values), 1), 2)
+    distinct_rate = round(distinct_count / max(len(non_null_values), 1), 4)
 
     flaws = fc.detect_column_flaws(
         values=values,
@@ -419,6 +602,9 @@ def profile_column(
         is_pk=is_pk,
         rules_dict=rules,
         table_name=table_name,
+        is_composite_pk=is_composite_pk,
+        is_fk=is_fk,
+        dialect=dialect,
     )
     recommended_target_type = declared_type
 
@@ -613,19 +799,29 @@ def calculate_readiness_scores(
     return overall_score, grade, round(total_remediation_hours, 1), blocker_counts
 
 
-def run_profile(db_url: str, out_path: str = "profile.json", rules_path: str | None = None) -> dict:
+def run_profile(
+    db_url: str,
+    out_path: str = "profile.json",
+    rules_path: str | None = None,
+    schema: str | None = None,
+    statement_timeout_ms: int = 30000,
+) -> dict:
     """
     Executes the full read-only profiling scan against db_url and outputs profile.json.
     """
     rules = fc.load_rules(rules_path)
     sample_size = rules.get("profiling_sample_size", 1000)
 
-    engine, inspector, metadata = reflect_schema(db_url)
+    engine, inspector, metadata = reflect_schema(
+        db_url,
+        schema=schema,
+        statement_timeout_ms=statement_timeout_ms,
+    )
     try:
         dialect_name = engine.dialect.name
         redacted_url = mask_db_url(db_url)
 
-        table_names = inspector.get_table_names()
+        table_names = inspector.get_table_names(schema=schema)
 
         # Pre-collect declared PKs and FKs
         pk_by_table: dict[str, list[str]] = {}
@@ -635,16 +831,23 @@ def run_profile(db_url: str, out_path: str = "profile.json", rules_path: str | N
         row_counts_by_table: dict[str, int] = {}
 
         for t in table_names:
-            pk_constraint = inspector.get_pk_constraint(t) or {}
+            pk_constraint = inspector.get_pk_constraint(t, schema=schema) or {}
             pk_by_table[t] = pk_constraint.get("constrained_columns") or []
-            declared_fks_by_table[t] = inspector.get_foreign_keys(t) or []
-            columns_meta_by_table[t] = inspector.get_columns(t) or []
-            samples_by_table[t] = sample_rows(engine, metadata, t, limit=sample_size)
-            row_counts_by_table[t] = get_table_row_count(engine, metadata, t)
+            declared_fks_by_table[t] = inspector.get_foreign_keys(t, schema=schema) or []
+            columns_meta_by_table[t] = inspector.get_columns(t, schema=schema) or []
+            samples_by_table[t] = sample_rows(engine, metadata, t, limit=sample_size, schema=schema)
+            row_counts_by_table[t] = get_table_row_count(engine, metadata, t, schema=schema)
 
         # Infer Shadow FKs
         inferred_fks_by_table, inferred_dangling = infer_foreign_keys(
-            engine, metadata, table_names, declared_fks_by_table, samples_by_table, rules
+            engine,
+            metadata,
+            table_names,
+            declared_fks_by_table,
+            samples_by_table,
+            rules,
+            inspector=inspector,
+            schema=schema,
         )
 
         # Build Dependency Topology
@@ -659,8 +862,17 @@ def run_profile(db_url: str, out_path: str = "profile.json", rules_path: str | N
         for t in table_names:
             declared_pk = pk_by_table.get(t, [])
             pk_set = set(declared_pk)
+            is_composite = len(declared_pk) > 1
             cols_meta = columns_meta_by_table.get(t, [])
             sample_rows_list = samples_by_table.get(t, [])
+
+            fk_cols: set[str] = set()
+            for fk in declared_fks_by_table.get(t, []):
+                for c_col in fk.get("constrained_columns") or []:
+                    fk_cols.add(c_col)
+            for inf in inferred_fks_by_table.get(t, []):
+                if inf.get("child_col"):
+                    fk_cols.add(inf["child_col"])
 
             col_profiles: dict[str, dict[str, Any]] = {}
             for col_info in cols_meta:
@@ -674,8 +886,48 @@ def run_profile(db_url: str, out_path: str = "profile.json", rules_path: str | N
                     is_pk=(cname in pk_set),
                     sample_rows_list=sample_rows_list,
                     rules=rules,
+                    is_composite_pk=(is_composite and cname in pk_set),
+                    is_fk=(cname in fk_cols),
+                    dialect=dialect_name,
                 )
                 col_profiles[cname] = col_prof
+
+            # Composite PK tuple-level duplicate check
+            if is_composite and sample_rows_list and fc.is_rule_enabled("duplicate_key_values", rules):
+                pk_tuples = [
+                    tuple(r.get(c) for c in declared_pk)
+                    for r in sample_rows_list
+                    if all(r.get(c) is not None for c in declared_pk)
+                ]
+                if pk_tuples:
+                    tuple_counts = Counter(pk_tuples)
+                    dup_rows = sum(cnt - 1 for cnt in tuple_counts.values() if cnt > 1)
+                    if dup_rows > 0:
+                        dup_rate = round(dup_rows / len(pk_tuples), 4)
+                        first_pk = declared_pk[0]
+                        if first_pk in col_profiles:
+                            artifacts = fc.build_remediation_artifacts(
+                                "duplicate_key_values",
+                                t,
+                                first_pk,
+                                col_profiles[first_pk]["declared_type"],
+                                rules_dict=rules,
+                            )
+                            pk_list_str = ", ".join(declared_pk)
+                            col_profiles[first_pk]["flaws"].append({
+                                "flaw_id": "duplicate_key_values",
+                                "category": artifacts["category"],
+                                "severity": artifacts["severity"],
+                                "confidence": 1.0,
+                                "affected_rate": dup_rate,
+                                "evidence": (
+                                    f"[duplicate_key_values] {dup_rows}/{len(pk_tuples)} ({dup_rate * 100:.1f}%) "
+                                    f"sampled rows in composite primary key ({pk_list_str}) have duplicate key tuples"
+                                ),
+                                "remediation_advice": artifacts["remediation_advice"],
+                                "dbt_sql_expr": artifacts["dbt_sql_expr"],
+                                "diagnostic_sql": artifacts["diagnostic_sql"],
+                            })
 
             # Check declared dangling FKs and record topology edges
             dangling_list: list[dict[str, Any]] = []
@@ -685,7 +937,14 @@ def run_profile(db_url: str, out_path: str = "profile.json", rules_path: str | N
                 r_cols = fk.get("referred_columns") or []
                 if c_cols and r_table and r_cols:
                     dang = check_dangling_fks(
-                        engine, metadata, t, c_cols[0], r_table, r_cols[0], is_inferred=False
+                        engine,
+                        metadata,
+                        t,
+                        c_cols[0],
+                        r_table,
+                        r_cols[0],
+                        is_inferred=False,
+                        schema=schema,
                     )
                     orphan_count = dang["orphan_row_count"] if dang else 0
                     distinct_orphans = dang["distinct_orphan_keys"] if dang else 0
@@ -762,9 +1021,13 @@ def run_profile(db_url: str, out_path: str = "profile.json", rules_path: str | N
                 t, declared_pk, col_profiles, dialect=dialect_name, rules=rules
             )
 
+            row_count_est = row_counts_by_table.get(t, len(sample_rows_list))
+            rows_sampled = len(sample_rows_list)
             tables_profile[t] = {
-                "row_count_estimate": row_counts_by_table.get(t, len(sample_rows_list)),
-                "row_sample_size": len(sample_rows_list),
+                "row_count_estimate": row_count_est,
+                "row_sample_size": rows_sampled,
+                "rows_sampled": rows_sampled,
+                "is_sampled": row_count_est > rows_sampled,
                 "table_readiness_score": 100,  # calculated below
                 "declared_pk": declared_pk,
                 "dms_blockers": dms_blockers,
@@ -781,10 +1044,12 @@ def run_profile(db_url: str, out_path: str = "profile.json", rules_path: str | N
 
         profile_data = {
             "metadata": {
-                "schemafirst_version": "2.0.0",
+                "schemafirst_version": "2.3.0",
                 "generated_at": datetime.now(timezone.utc).isoformat(),
                 "source_redacted_url": redacted_url,
                 "dialect": dialect_name,
+                "schema": schema,
+                "sample_limit": sample_size,
                 "sample_size_per_table": sample_size,
             },
             "executive_summary": {

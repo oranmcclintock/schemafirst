@@ -1,6 +1,6 @@
 -- ============================================================================
 -- SchemaFirst Diagnostic SQL Pack: staff
--- Target Database: Source Legacy Replica
+-- Target Database: Source Legacy Replica (sqlite)
 -- Read-Only DBA Triage Queries
 -- ============================================================================
 

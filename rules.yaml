@@ -101,7 +101,7 @@ rules:
       pack: "uk_shadow_pii"
       enabled: true
       severity: "CRITICAL"
-      pattern: "(?i)\\b(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z]\\s?\\d{2}\\s?\\d{2}\\s?\\d{2}\\s?[A-D]\\b"
+      pattern: "(?i)\\b(?:QQ|(?!BG|GB|NK|KN|TN|NT|ZZ)[A-CEGHJ-PR-TW-ZQ][A-CEGHJ-NPR-TW-ZQ])\\s*\\d{2}\\s*\\d{2}\\s*\\d{2}\\s*[A-D]\\b"
       description: "Unmasked UK National Insurance Number (NINO) exposed in free-text column."
     shadow_nhs_number:
       pack: "uk_shadow_pii"

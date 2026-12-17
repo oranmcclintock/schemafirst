@@ -118,16 +118,13 @@ def test_full_pipeline_end_to_end(tmp_path):
         citizens_sql = sf.read()
 
     # Column legacy_notes has null byte poison, shadow_uk_nino, shadow_nhs_number, legacy_redaction_markers
-    # Ensure REPLACE(..., CHR(0), '') is nested inside REGEXP_REPLACE(...)
-    assert 'REPLACE("legacy_notes", CHR(0), \'\')' in citizens_sql
-    assert 'REGEXP_REPLACE(' in citizens_sql
-    assert re.search(r'REGEXP_REPLACE\([^;]+REPLACE\("legacy_notes", CHR\(0\), \'\'\)', citizens_sql)
-
-    # v2.1: Type-Safe dbt SQL Compilation
+    # SQLite dialect must use CHAR(0) and CHAR(65533), never PostgreSQL CHR() or ~
+    assert 'REPLACE("legacy_notes", CHAR(0), \'\')' in citizens_sql
+    assert "CHR(0)" not in citizens_sql
     assert r"\ufffd" not in citizens_sql
-    assert "CHR(65533)" in citizens_sql
+    assert "CHAR(65533)" in citizens_sql
     assert 'CAST(CASE WHEN "dob_str"' not in citizens_sql
-    assert r'''CASE WHEN "dob_str" IN ('1900-01-01', '1970-01-01', '9999-12-31', '0000-00-00') THEN NULL WHEN "dob_str" ~ '^\d{4}-\d{2}-\d{2}$' THEN CAST("dob_str" AS DATE) ELSE NULL END''' in citizens_sql
+    assert '"dob_str" IN (\'1900-01-01\', \'1970-01-01\', \'9999-12-31\', \'0000-00-00\')' in citizens_sql
 
     stg_rent_ledger_path = os.path.join(dbt_dir, "models", "staging", "stg_rent_ledger.sql")
     assert os.path.exists(stg_rent_ledger_path)

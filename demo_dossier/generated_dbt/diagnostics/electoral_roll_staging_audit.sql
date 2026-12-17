@@ -1,6 +1,6 @@
 -- ============================================================================
 -- SchemaFirst Diagnostic SQL Pack: electoral_roll_staging
--- Target Database: Source Legacy Replica
+-- Target Database: Source Legacy Replica (sqlite)
 -- Read-Only DBA Triage Queries
 -- ============================================================================
 
@@ -11,5 +11,5 @@ SELECT "reg_date" FROM "electoral_roll_staging" WHERE "reg_date" IN ('1900-01-01
 
 -- Flaw: postgres_null_byte_poison [CRITICAL] on column "raw_import_line"
 -- Evidence: [postgres_null_byte_poison] 47/1000 (4.7%) sampled rows contain ASCII NUL (0x00) bytes
--- Advice: Strip ASCII NUL (0x00) bytes using REPLACE to prevent PostgreSQL wire termination and AWS DMS CDC replication task crashes.
-SELECT "raw_import_line" FROM "electoral_roll_staging" WHERE "raw_import_line" LIKE '%' || CHR(0) || '%';
+-- Advice: Strip ASCII NUL (0x00) bytes at source/staging to prevent PostgreSQL wire termination and AWS DMS CDC replication task crashes.
+SELECT "raw_import_line" FROM "electoral_roll_staging" WHERE INSTR("raw_import_line", CHAR(0)) > 0;

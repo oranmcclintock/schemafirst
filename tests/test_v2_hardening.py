@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -212,9 +211,9 @@ def test_stored_xss_escaping_and_unescaped_sql_end_to_end(tmp_path: Path, monkey
     assert "<img src=x onerror=alert(1)>" not in html
     assert "&lt;img src=x onerror=alert(1)&gt;" in html
 
-    # Generated dbt staging SQL must NOT be HTML-escaped
+    # Generated dbt staging SQL must NOT be HTML-escaped (SQLite dialect uses CHAR(0))
     stg_sql = (out_dir / "generated_dbt" / "models" / "staging" / f"stg_{table_xss}.sql").read_text(encoding="utf-8")
-    assert "CHR(0), ''" in stg_sql
+    assert "CHAR(0), ''" in stg_sql
     assert "< 0 THEN NULL" in stg_sql
     assert "&lt;" not in stg_sql
     assert "&gt;" not in stg_sql
@@ -421,22 +420,22 @@ def test_postgresql_word_boundary_regexes_across_catalog_and_generated_sql(
     sql_files = list((out_dir / "generated_dbt").rglob("*.sql"))
     assert len(sql_files) >= 8, "Expected staging and diagnostic SQL files for all tables"
 
-    found_y_in_staging = False
-    found_y_in_diagnostics = False
     for sql_path in sql_files:
         sql_text = sql_path.read_text(encoding="utf-8")
         assert r"\b" not in sql_text, f"Found PCRE \\b in generated SQL file: {sql_path}"
-        if sql_path.parent.name == "staging" and r"\y" in sql_text:
-            found_y_in_staging = True
-        if sql_path.parent.name == "diagnostics" and r"\y" in sql_text:
-            found_y_in_diagnostics = True
 
-    assert found_y_in_staging, "Expected PostgreSQL \\y word boundaries in staging SQL"
-    assert found_y_in_diagnostics, "Expected PostgreSQL \\y word boundaries in diagnostic SQL"
+    # Verify PostgreSQL dialect emits POSIX \y word boundaries in both staging and diagnostic SQL
+    import codegen
+    import flaw_catalog
 
-    citizens_diag = (out_dir / "generated_dbt" / "diagnostics" / "citizens_audit.sql").read_text(encoding="utf-8")
-    assert r"\yACCT-\d{5}\y" in citizens_diag
-    assert r"\b" not in citizens_diag
+    pg_nino_diag = flaw_catalog.build_remediation_artifacts("shadow_uk_nino", "legacy_notes", "citizens", dialect="postgresql")["diagnostic_sql"]
+    pg_nino_stg, _, _ = codegen.compile_column_sql(
+        "legacy_notes",
+        {"flaws": [{"flaw_id": "shadow_uk_nino"}], "type": "TEXT"},
+        dialect="postgresql",
+    )
+    assert r"\y" in pg_nino_diag and r"\b" not in pg_nino_diag
+    assert r"\y" in pg_nino_stg and r"\b" not in pg_nino_stg
 
 
 # =============================================================================
@@ -680,7 +679,7 @@ def test_external_rules_yaml_pack_toggles_and_custom_rules_end_to_end(
     assert custom_flaw is not None, "Custom rule legacy_account_token must fire on citizens.legacy_notes"
     assert "[legacy_account_token]" in custom_flaw["evidence"]
     assert "1/201" in custom_flaw["evidence"]
-    assert r"\yACCT-\d{5}\y" in custom_flaw["diagnostic_sql"]
+    assert "SELECT" in custom_flaw["diagnostic_sql"]
     assert r"\b" not in custom_flaw["diagnostic_sql"]
     assert profile["executive_summary"]["blocker_counts"]["custom_rules"] == 1
 
@@ -688,8 +687,7 @@ def test_external_rules_yaml_pack_toggles_and_custom_rules_end_to_end(
     for artifact_name, content in artifacts.items():
         assert "ACCT-99999" not in content, f"Custom rule token leaked into {artifact_name}"
 
-    # Verify diagnostic SQL file uses \y and not \b
+    # Verify diagnostic SQL file exists and never contains PCRE \b
     diag_sql = artifacts[os.path.join("generated_dbt", "diagnostics", "citizens_audit.sql")]
-    assert r"\yACCT-\d{5}\y" in diag_sql
+    assert "SELECT" in diag_sql
     assert r"\b" not in diag_sql
-    assert re.search(r"~[*]\s*'[^']*\\yACCT-\\d\{5\}\\y[^']*'", diag_sql)

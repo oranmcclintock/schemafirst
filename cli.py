@@ -24,7 +24,7 @@ def print_cli_summary(profile: dict, html_report_path: str, dbt_dir: str):
     b_counts = exec_sum.get("blocker_counts", {})
 
     print("\n" + "=" * 76)
-    print(" SCHEMAFIRST MIGRATION READINESS AUDIT COMPLETE (v2.0)")
+    print(" SCHEMAFIRST MIGRATION READINESS AUDIT COMPLETE (v2.3.0)")
     print("=" * 76)
     print(f" Source Target:        {meta.get('source_redacted_url')}")
     print(f" Overall Readiness:    {exec_sum.get('overall_readiness_score')}/100")
@@ -71,6 +71,8 @@ def cmd_audit(args):
         db_url=args.db,
         out_path=profile_json_path,
         rules_path=args.rules,
+        schema=args.schema,
+        statement_timeout_ms=args.statement_timeout,
     )
 
     print("[*] Compiling dbt staging package and diagnostic packs...")
@@ -95,7 +97,7 @@ def main():
     parser.add_argument(
         "--version",
         action="version",
-        version="%(prog)s 2.0.0",
+        version="%(prog)s 2.3.0",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -109,6 +111,13 @@ def main():
     p_audit.add_argument("--db", required=True, help="Database connection URL (e.g., sqlite:///db.db or postgresql://...)")
     p_audit.add_argument("--out-dir", default="./audit_output", help="Output directory for generated dossier and dbt package")
     p_audit.add_argument("--rules", default=None, help="Path to custom rules.yaml file")
+    p_audit.add_argument("--schema", default=None, help="Optional database schema name to profile")
+    p_audit.add_argument(
+        "--statement-timeout",
+        type=int,
+        default=30000,
+        help="Statement timeout in milliseconds for PostgreSQL queries (default: 30000)",
+    )
     p_audit.add_argument("--brand-name", default=None, help="White-label brand name for HTML dossier header")
     p_audit.add_argument("--brand-color", default=None, help="White-label hex brand color (e.g. #0F172A)")
     p_audit.add_argument("--brand-logo", default=None, help="White-label logo URL (https://, http://, or data:image/...;base64,...)")

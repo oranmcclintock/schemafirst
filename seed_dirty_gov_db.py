@@ -229,7 +229,7 @@ def seed_database(db_path: str = "demo_legacy_council.db") -> str:
         ward = f"WRD-{(i % 45) + 1:03d}"
         vstat = void_statuses[i % len(void_statuses)]
         if i % 11 == 0:
-            insp = f"epc:D asbestos:CHECK damp_flag:TRUE surveyor_note:Roofâ€™s flashing worn"
+            insp = "epc:D asbestos:CHECK damp_flag:TRUE surveyor_note:Roofâ€™s flashing worn"
         else:
             insp = f"epc:{chr(65 + (i % 5))} gas_cert:VALID boiler_age:{(i % 15) + 1}"
         prop_rows.append((i, uprn, addr, pc, ward, vstat, insp))
@@ -408,7 +408,7 @@ def seed_database(db_path: str = "demo_legacy_council.db") -> str:
         ch = corr_channels[i % len(corr_channels)]
         sdate = "1900-01-01" if i % 25 == 0 else "2024-02-15"
         if i % 13 == 0:
-            body = f"Medical letter cites NHS 943 476 5919 and NINO QQ 12 34 56 C for review"
+            body = "Medical letter cites NHS 943 476 5919 and NINO QQ 12 34 56 C for review"
         elif i % 17 == 0:
             body = f"Reply sent to resident{i}@council.example.uk\x00attachment truncated"
         else:
