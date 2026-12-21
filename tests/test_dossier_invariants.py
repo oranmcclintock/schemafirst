@@ -297,7 +297,7 @@ def test_typography_minimum_12px_floor(tmp_path: Path) -> None:
 def test_public_geo_and_accessibility_invariants(tmp_path: Path) -> None:
     """Rendered HTML must satisfy landmark, single-H1, meta, canonical, OG, and JSON-LD invariants."""
     out_html = tmp_path / "geo_dossier.html"
-    canonical = "https://crucible.example.com/demo/readiness-dossier.html"
+    canonical = "https://schemafirst.example.com/demo/readiness-dossier.html"
     reportgen.generate_dossier(
         _minimal_profile(),
         str(out_html),

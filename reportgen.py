@@ -202,7 +202,7 @@ def generate_dossier(
         "name": f"{brand_name}: Database Audit ({source_url})",
         "description": meta_description,
         "datePublished": metadata.get("generated_at", ""),
-        "softwareVersion": metadata.get("schemafirst_version") or metadata.get("crucible_version", ""),
+        "softwareVersion": metadata.get("schemafirst_version", ""),
         "author": {
             "@type": "Organization",
             "name": brand_name,
