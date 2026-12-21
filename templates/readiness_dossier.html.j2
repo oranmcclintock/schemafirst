@@ -141,6 +141,22 @@
       </div>
       {% endif %}
 
+      {% if metadata.extended_support_alert %}
+      <div class="notice">
+        <strong>Cloud Extended Support cost impact (PostgreSQL {{ metadata.server_version or metadata.server_major_version }}):</strong>
+        {{ metadata.extended_support_alert.headline }}. {{ metadata.extended_support_alert.details }}
+      </div>
+      {% endif %}
+      {% if sequence_lag_findings %}
+      <div class="notice">
+        <strong>Sequence lag detected ({{ sequence_lag_findings | length }}):</strong>
+        Out-of-sync sequences will fail on the next <code>INSERT</code> after a <code>COPY</code>/DMS bulk load. Run these read-only-audited reset statements after cutover:
+        <pre>{% for sf in sequence_lag_findings %}-- {{ sf.table }}.{{ sf.column }} (last_value={{ sf.last_value if sf.last_value is not none else 0 }}, max={{ sf.max_column_value }})
+{{ sf.reset_sql }}
+{% endfor %}</pre>
+      </div>
+      {% endif %}
+
       <!-- 1. Replication & Encoding -->
       <h2 id="sec-dms">1. Replication &amp; encoding</h2>
       {% set all_dms_blockers = [] %}

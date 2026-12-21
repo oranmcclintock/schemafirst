@@ -1,12 +1,15 @@
 {
   "metadata": {
-    "schemafirst_version": "2.3.0",
-    "generated_at": "2026-12-17T20:51:17.794214+00:00",
-    "source_redacted_url": "sqlite:////tmp/sf_demo_v230.db",
+    "schemafirst_version": "2.3.1",
+    "generated_at": "2026-12-21T13:04:33.058033+00:00",
+    "source_redacted_url": "sqlite:////tmp/sf_demo_v231.db",
     "dialect": "sqlite",
     "schema": null,
     "sample_limit": 1000,
-    "sample_size_per_table": 1000
+    "sample_size_per_table": 1000,
+    "server_version": null,
+    "server_major_version": null,
+    "extended_support_alert": null
   },
   "executive_summary": {
     "overall_readiness_score": 48,
@@ -20,8 +23,10 @@
       "semantic_data_rot": 18,
       "shadow_pii_exposures": 7,
       "custom_rules": 0
-    }
+    },
+    "sequence_lag_count": 0
   },
+  "sequence_lag_findings": [],
   "topology": {
     "load_order": [
       "wards",

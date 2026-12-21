@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: sf
+          POSTGRES_DB: schemafirst_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package with postgres and dev extras
+        run: pip install -e ".[postgres,dev]"
+
+      - name: Lint with ruff
+        run: ruff check .
+
+      - name: Seed live PostgreSQL 16 test schema
+        env:
+          PGPASSWORD: sf
+        run: |
+          psql -h 127.0.0.1 -U postgres -d schemafirst_ci <<'SQL'
+          CREATE TABLE staff (
+            staff_code VARCHAR(20) PRIMARY KEY,
+            full_name TEXT NOT NULL
+          );
+          INSERT INTO staff VALUES ('STF-001', 'Alice Smith'), ('STF-002', 'Bob Jones');
+
+          CREATE TABLE legacy_claims (
+            claim_id SERIAL PRIMARY KEY,
+            officer_code VARCHAR(20),
+            amount_due MONEY,
+            assessment_date TEXT,
+            dob_str TEXT,
+            arrears_text TEXT,
+            notes TEXT
+          );
+          INSERT INTO legacy_claims (claim_id, officer_code, amount_due, assessment_date, dob_str, arrears_text, notes) VALUES
+            (10, 'STF-001', '$1,250.50'::money, '29/03/2023', '1990-02-30', '-15', 'Patient NHS 943 476 5919'),
+            (11, 'STF-002', '$400.00'::money, '2023-03-29', '1900-01-01', 'TBD - see notes', 'NINO QQ 12 34 56 C'),
+            (12, 'STF-999', '$0.00'::money, '1900-01-01', '1985-06-15', '25', 'Dr. Smith routine note');
+          SQL
+
+      - name: Run pytest (SQLite + live PostgreSQL 16)
+        env:
+          SCHEMAFIRST_TEST_PG_URL: postgresql+psycopg://postgres:sf@127.0.0.1:5432/schemafirst_ci
+        run: pytest -q

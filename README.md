@@ -1,10 +1,14 @@
 # SchemaFirst (`schemafirst`)
 
-`schemafirst` (v2.3.0) is an open-source, read-only pre-migration profiler and dbt staging generator for SQLite and PostgreSQL. It inspects legacy schemas before a migration, scores readiness across four defect categories, and outputs a static HTML dossier, a JSON evidence file, a dbt staging project (`dbt_project.yml` + `models/staging/`), and dialect-aware diagnostic SQL.
+`schemafirst` (v2.3.1) is an open-source, read-only pre-migration profiler and dbt staging generator for SQLite and PostgreSQL. It inspects legacy schemas before a migration, scores readiness across four defect categories, and outputs a static HTML dossier, a JSON evidence file, a dbt staging project (`dbt_project.yml` + `models/staging/`), and dialect-aware diagnostic SQL.
+
+Verified live against PostgreSQL 14 & 16 across 6 public and synthetic schemas (12 audits) with 0 runtime SQL errors.
+
+![SchemaFirst CLI demo](assets/demo.gif)
 
 Live demo dossier: [https://schemafirst.parkanore.com](https://schemafirst.parkanore.com) | Generated dbt & diagnostic SQL: [`demo_dossier/generated_dbt/`](demo_dossier/generated_dbt/)
 
-Want a second pair of eyes on a migration? Email a redacted `profile.json` to `audit@parkanore.com` for a free 10-minute async teardown (Pre-Migration Cutover Kit).
+Want a second pair of eyes on a migration? Email a redacted `profile.json` to `oranmcclintock10@gmail.com` for a free 10-minute async teardown (Pre-Migration Cutover Kit).
 
 ## Core invariants
 
@@ -103,20 +107,20 @@ See [rules.yaml](rules.yaml) for the default configuration format.
 Build the container image with PostgreSQL support included:
 
 ```bash
-docker build -t schemafirst:2.3.0 .
+docker build -t schemafirst:2.3.1 .
 ```
 
 Run an audit against a local SQLite file:
 
 ```bash
-docker run --rm -v "$(pwd):/work" -w /work schemafirst:2.3.0 \
+docker run --rm -v "$(pwd):/work" -w /work schemafirst:2.3.1 \
   audit --db sqlite:///demo_legacy_council.db --out-dir /work/audit_out
 ```
 
 Run an audit against a PostgreSQL server:
 
 ```bash
-docker run --rm -v "$(pwd)/audit_out:/out" schemafirst:2.3.0 \
+docker run --rm -v "$(pwd)/audit_out:/out" schemafirst:2.3.1 \
   audit --db "postgresql+psycopg://readonly_user:password@host.docker.internal:5432/legacy_db" --out-dir /out
 ```
 

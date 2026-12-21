@@ -169,7 +169,8 @@ def test_postgres_live_runtime_execution(tmp_path: Path):
     if not pg_url:
         pytest.skip("SCHEMAFIRST_TEST_PG_URL is not set; skipping live PostgreSQL test")
 
-    from sqlalchemy import create_engine, text
+    import psycopg
+    from psycopg import sql as psql
 
     profile_path = tmp_path / "pg_profile.json"
     out_dir = tmp_path / "pg_dbt_out"
@@ -177,16 +178,20 @@ def test_postgres_live_runtime_execution(tmp_path: Path):
     profiler.run_profile(pg_url, out_path=str(profile_path))
     codegen.compile_dbt_package(profile_path=str(profile_path), out_dir=str(out_dir))
 
-    engine = create_engine(pg_url)
-    with engine.connect() as conn:
+    pg_conninfo = pg_url.replace("postgresql+psycopg://", "postgresql://")
+    with psycopg.connect(
+        pg_conninfo,
+        options="-c default_transaction_read_only=on -c statement_timeout=15000",
+        autocommit=True,
+    ) as conn:
         for diag_file in sorted((out_dir / "diagnostics").glob("*.sql")):
             for stmt in _split_sql_statements(diag_file.read_text(encoding="utf-8")):
-                conn.execute(text(stmt)).fetchall()
+                conn.execute(psql.SQL(stmt)).fetchall()
 
         for stg_file in sorted((out_dir / "models" / "staging").glob("stg_*.sql")):
             exec_sql = _substitute_dbt_source(stg_file.read_text(encoding="utf-8"))
             for stmt in _split_sql_statements(exec_sql):
-                conn.execute(text(stmt)).fetchall()
+                conn.execute(psql.SQL(stmt)).fetchall()
 
 
 # ---------------------------------------------------------------------------
@@ -444,8 +449,8 @@ def test_whitespace_padded_keys_fires_on_fk_column():
 
 
 def test_reportgen_default_branding_and_pyproject_version():
-    assert "audit@parkanore.com" in reportgen.DEFAULT_BRANDING["brand_footer"]
+    assert "oranmcclintock10@gmail.com" in reportgen.DEFAULT_BRANDING["brand_footer"]
 
     repo_root = Path(__file__).resolve().parent.parent
     pyproject_text = (repo_root / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'version = "2.3.0"' in pyproject_text
+    assert 'version = "2.3.1"' in pyproject_text

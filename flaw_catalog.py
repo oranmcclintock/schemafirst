@@ -814,7 +814,7 @@ REMEDIATION_CATALOG = {
         "severity": "HIGH",
         "recommended_target_type": "INTEGER",
         "dbt_sql_expr": "CASE WHEN CAST(\"{col}\" AS NUMERIC) < 0 THEN NULL ELSE CAST(\"{col}\" AS NUMERIC) END",
-        "diagnostic_sql": "SELECT \"{col}\" FROM \"{table}\" WHERE CAST(\"{col}\" AS NUMERIC) < 0;",
+        "diagnostic_sql": "SELECT \"{col}\" FROM \"{table}\" WHERE \"{col}\"::text ~ '^-?[0-9]+(\\.[0-9]+)?$' AND CAST(\"{col}\"::text AS NUMERIC) < 0;",
         "remediation_advice": "Flag or nullify negative values in columns where unsigned positive quantities are required.",
     },
     "overloaded_freetext_column": {

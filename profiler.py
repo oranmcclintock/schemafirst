@@ -799,6 +799,144 @@ def calculate_readiness_scores(
     return overall_score, grade, round(total_remediation_hours, 1), blocker_counts
 
 
+def get_server_version_info(engine: sa.Engine) -> dict[str, Any]:
+    """Read-only server version detection and Cloud Postgres Extended Support cost alert."""
+    if engine.dialect.name != "postgresql":
+        return {
+            "server_version": None,
+            "server_major_version": None,
+            "extended_support_alert": None,
+        }
+
+    server_version: str | None = None
+    major: int | None = None
+    try:
+        with engine.connect() as conn:
+            ver_row = conn.execute(sa.text("SHOW server_version")).scalar()
+            num_row = conn.execute(sa.text("SHOW server_version_num")).scalar()
+            if ver_row:
+                server_version = str(ver_row).strip()
+            if num_row:
+                major = int(str(num_row).strip()) // 10000
+    except (sa.exc.SQLAlchemyError, ValueError, TypeError):
+        return {
+            "server_version": None,
+            "server_major_version": None,
+            "extended_support_alert": None,
+        }
+
+    alert: dict[str, Any] | None = None
+    if major is not None and major <= 14:
+        if major == 14:
+            alert = {
+                "major_version": 14,
+                "severity": "HIGH",
+                "headline": "PostgreSQL 14 Extended Support billing cliffs: Feb 1, 2027 (Azure) / Mar 1, 2027 (AWS RDS)",
+                "details": (
+                    "Azure Flexible Server PG 14 Extended Support starts Feb 1, 2027 ($0.070/vCore-hr East US). "
+                    "AWS RDS PG 14 standard support ends Feb 28, 2027; Extended Support starts Mar 1, 2027 "
+                    "($0.100/vCPU-hr US East, $0.112/vCPU-hr Ireland, billed on Multi-AZ standbys: "
+                    "~$14k/yr per 16 billed vCPUs in Yr 1-2)."
+                ),
+            }
+        else:
+            alert = {
+                "major_version": major,
+                "severity": "CRITICAL",
+                "headline": f"PostgreSQL {major} is already in Cloud Extended Support billing",
+                "details": (
+                    f"AWS RDS and Azure Extended Support surcharges are already active for PG {major} "
+                    "($0.100-$0.200/vCPU-hr on AWS RDS, billed on Multi-AZ standbys; PG 12 jumps to "
+                    "Year 3 pricing $0.200/vCPU-hr on Mar 1, 2027)."
+                ),
+            }
+
+    return {
+        "server_version": server_version,
+        "server_major_version": major,
+        "extended_support_alert": alert,
+    }
+
+
+def check_sequence_lag(
+    engine: sa.Engine,
+    table_names: list[str],
+    columns_meta_by_table: dict[str, list[dict[str, Any]]],
+    schema: str | None = None,
+) -> list[dict[str, Any]]:
+    """
+    FB-001: Read-only sequence-lag check on PostgreSQL.
+    Compares pg_sequences.last_value against MAX(col) for owned serial/identity sequences
+    and emits exact setval(...) reset SQL when last_value < MAX(col).
+    """
+    if engine.dialect.name != "postgresql":
+        return []
+
+    findings: list[dict[str, Any]] = []
+    try:
+        with engine.connect() as conn:
+            active_schema = schema or conn.execute(sa.text("SELECT current_schema()")).scalar() or "public"
+            seq_rows = conn.execute(
+                sa.text(
+                    "SELECT schemaname, sequencename, last_value "
+                    "FROM pg_sequences WHERE schemaname = :schema"
+                ),
+                {"schema": active_schema},
+            ).fetchall()
+            seq_last_val = {f"{r[0]}.{r[1]}": r[2] for r in seq_rows}
+
+            for t in table_names:
+                for col_info in columns_meta_by_table.get(t, []):
+                    cname = col_info["name"]
+                    # Ask PG if this column owns a serial/identity sequence
+                    qualified_tbl = f'"{active_schema}"."{t}"'
+                    seq_name = conn.execute(
+                        sa.text("SELECT pg_get_serial_sequence(:tbl, :col)"),
+                        {"tbl": qualified_tbl, "col": cname},
+                    ).scalar()
+                    if not seq_name:
+                        continue
+
+                    # Normalize seq_name (may be unquoted 'schema.seq' or quoted)
+                    norm_seq = seq_name.replace('"', "")
+                    if "." not in norm_seq:
+                        norm_seq = f"{active_schema}.{norm_seq}"
+                    if norm_seq not in seq_last_val:
+                        continue
+
+                    last_val = seq_last_val[norm_seq]
+                    max_val = conn.execute(
+                        sa.text(f'SELECT COALESCE(MAX("{cname}"), 0) FROM "{active_schema}"."{t}"')
+                    ).scalar()
+                    if max_val is None:
+                        max_val = 0
+
+                    eff_last = 0 if last_val is None else int(last_val)
+                    if eff_last < int(max_val):
+                        reset_sql = (
+                            f"SELECT setval('{norm_seq}', "
+                            f'COALESCE((SELECT MAX("{cname}") FROM "{active_schema}"."{t}"), 1), true);'
+                        )
+                        findings.append({
+                            "table": t,
+                            "column": cname,
+                            "sequence": norm_seq,
+                            "last_value": last_val,
+                            "max_column_value": int(max_val),
+                            "lag": int(max_val) - eff_last,
+                            "reset_sql": reset_sql,
+                            "severity": "HIGH",
+                            "evidence": (
+                                f"Sequence {norm_seq} last_value ({eff_last}) < MAX({t}.{cname}) ({int(max_val)}): "
+                                "next INSERT after COPY/DMS load will fail with duplicate key error."
+                            ),
+                        })
+    except (sa.exc.SQLAlchemyError, ValueError, TypeError):
+        return []
+
+    return findings
+
+
 def run_profile(
     db_url: str,
     out_path: str = "profile.json",
@@ -820,6 +958,7 @@ def run_profile(
     try:
         dialect_name = engine.dialect.name
         redacted_url = mask_db_url(db_url)
+        version_info = get_server_version_info(engine)
 
         table_names = inspector.get_table_names(schema=schema)
 
@@ -1042,15 +1181,23 @@ def run_profile(
             tables_profile, bool(cycles), rules
         )
 
+        # FB-001: Read-only sequence lag check (PostgreSQL)
+        sequence_lag_findings = check_sequence_lag(
+            engine, table_names, columns_meta_by_table, schema=schema
+        )
+
         profile_data = {
             "metadata": {
-                "schemafirst_version": "2.3.0",
+                "schemafirst_version": "2.3.1",
                 "generated_at": datetime.now(timezone.utc).isoformat(),
                 "source_redacted_url": redacted_url,
                 "dialect": dialect_name,
                 "schema": schema,
                 "sample_limit": sample_size,
                 "sample_size_per_table": sample_size,
+                "server_version": version_info["server_version"],
+                "server_major_version": version_info["server_major_version"],
+                "extended_support_alert": version_info["extended_support_alert"],
             },
             "executive_summary": {
                 "overall_readiness_score": overall_score,
@@ -1059,7 +1206,9 @@ def run_profile(
                 "total_columns": total_cols,
                 "estimated_remediation_hours": est_hours,
                 "blocker_counts": blocker_counts,
+                "sequence_lag_count": len(sequence_lag_findings),
             },
+            "sequence_lag_findings": sequence_lag_findings,
             "topology": {
                 "load_order": load_order,
                 "fk_cycle_warning": cycles,
