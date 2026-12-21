@@ -9,7 +9,9 @@ on:
       - "codegen.py"
       - "reportgen.py"
       - "rules.yaml"
+      - "templates/readiness_dossier.html.j2"
       - "benchmarks/pg_forward_test.py"
+      - "benchmarks/build_pages_site.py"
   pull_request:
     branches: [main]
     paths:
@@ -18,7 +20,9 @@ on:
       - "codegen.py"
       - "reportgen.py"
       - "rules.yaml"
+      - "templates/readiness_dossier.html.j2"
       - "benchmarks/pg_forward_test.py"
+      - "benchmarks/build_pages_site.py"
   schedule:
     - cron: "0 6 * * 1"
   workflow_dispatch:
@@ -100,6 +104,20 @@ jobs:
           path: benchmarks/scorecard-pg${{ matrix.pg_version }}.json
           if-no-files-found: ignore
 
+      - name: Stage PG 16 production dossiers for GitHub Pages
+        if: success() && matrix.pg_version == '16'
+        run: |
+          mkdir -p benchmarks/dossiers-pg16/odoo_erp benchmarks/dossiers-pg16/canvas_lms
+          cp /tmp/sf_bench/pg16/odoo_erp/migration_readiness_report.html benchmarks/dossiers-pg16/odoo_erp/
+          cp /tmp/sf_bench/pg16/canvas_lms/migration_readiness_report.html benchmarks/dossiers-pg16/canvas_lms/
+
+      - name: Upload PG 16 dossiers artifact
+        if: success() && matrix.pg_version == '16'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dossiers-pg16
+          path: benchmarks/dossiers-pg16
+
       - name: Open deduped regression issue on failure
         if: failure() && github.event_name != 'pull_request'
         env:
@@ -120,3 +138,50 @@ jobs:
             gh issue comment "${EXISTING}" -R "${REPO}" \
               --body "Still failing on PostgreSQL ${PG_VER}: ${RUN_URL}"
           fi
+
+  deploy-pages:
+    name: Build & Deploy GitHub Pages Demo
+    needs: [forward-test]
+    if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download PG scorecards and PG 16 dossiers
+        uses: actions/download-artifact@v4
+        with:
+          path: _artifacts
+
+      - name: Build static Pages site
+        run: |
+          python benchmarks/build_pages_site.py \
+            --scorecards _artifacts \
+            --dossiers-dir _artifacts/dossiers-pg16 \
+            --demo-dossier-dir demo_dossier \
+            --out-dir _site \
+            --strict
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

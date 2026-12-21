@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:,">
   <title>SchemaFirst: Database Audit (sqlite:////tmp/sf_demo_v231.db)</title>
   <meta name="description" content="SchemaFirst migration readiness dossier for sqlite:////tmp/sf_demo_v231.db: score 48/100 (High Risk) across 15 tables and 78 columns.">
   
@@ -16,10 +17,11 @@
   
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Report", "name": "SchemaFirst: Database Audit (sqlite:////tmp/sf_demo_v231.db)", "description": "SchemaFirst migration readiness dossier for sqlite:////tmp/sf_demo_v231.db: score 48/100 (High Risk) across 15 tables and 78 columns.", "datePublished": "2026-12-21T13:04:33.058033+00:00", "softwareVersion": "2.3.1", "author": {"@type": "Organization", "name": "SchemaFirst"}, "url": "https://schemafirst.parkanore.com/"}</script>
   <style>
-    :root { --brand-accent: #0F172A; }
+    :root { --background: #ffffff; --brand-accent: #0F172A; }
     * { box-sizing: border-box; }
-    body { margin: 0; background: #fff; color: #111; font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--background); color: #111; font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     code, pre, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+    .meta-line, .callout, .notice, p code, a { overflow-wrap: anywhere; }
     a { color: var(--brand-accent); }
     .skip-link { position: absolute; left: -9999px; }
     .skip-link:focus { left: 12px; top: 12px; background: #111; color: #fff; padding: 6px 10px; }
@@ -31,22 +33,26 @@
     h2 { font-size: 16px; margin: 24px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #ccc; }
     h3 { font-size: 14px; margin: 16px 0 6px; }
     p { margin: 0 0 10px; }
-    nav { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; margin: 8px 0 16px; }
-    .kpi-grid, .cat-grid { display: flex; flex-wrap: wrap; gap: 16px 28px; margin: 12px 0; }
-    .kpi-card, .cat-item { min-width: 140px; }
-    .kpi-label, .cat-label { font-size: 12px; color: #555; }
-    .kpi-value, .cat-value { font-size: 18px; font-weight: 600; }
-    .table-wrap { overflow-x: auto; margin: 10px 0 16px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    nav, .meta-line, .section-head, .section-actions { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+    nav { font-size: 13px; margin: 8px 0 16px; }
+    .section-head { justify-content: space-between; }
+    .kpi-strip { display: flex; flex-wrap: wrap; gap: 16px 24px; margin: 12px 0; }
+    .stat-card { min-width: 130px; flex: 0 1 auto; }
+    .stat-label, .stat-sub { font-size: 12px; color: #555; }
+    .stat-val { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; overflow-wrap: normal; word-break: normal; }
     th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #ddd; vertical-align: top; }
-    th { border-bottom: 1px solid #999; font-weight: 600; }
+    td:last-child { min-width: 220px; }
+    th { border-bottom: 1px solid #999; font-weight: 600; white-space: nowrap; }
     details { margin: 8px 0; padding: 6px 0; border-bottom: 1px solid #e5e5e5; }
     summary { cursor: pointer; font-weight: 600; }
-    pre { margin: 8px 0; padding: 10px; background: #f6f6f6; border: 1px solid #ddd; overflow-x: auto; white-space: pre; }
+    .code-block { max-width: 100%; min-width: 0; }
+    .code-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 12px; color: #555; }
+    pre { max-width: 100%; margin: 8px 0; padding: 10px; background: #f6f6f6; border: 1px solid #ddd; overflow-x: auto; white-space: pre; }
     button { font: inherit; font-size: 12px; padding: 3px 8px; background: #fff; color: #111; border: 1px solid #999; cursor: pointer; }
     button:hover { background: #f0f0f0; }
-    .code-head { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 12px; color: #555; }
-    .notice, .sampling-note { padding: 8px 10px; border-left: 3px solid #666; background: #f8f8f8; margin: 10px 0; font-size: 13px; }
+    .notice, .callout { padding: 8px 10px; border-left: 3px solid #666; background: #f8f8f8; margin: 10px 0; font-size: 13px; }
     footer { border-top: 1px solid #ccc; padding-top: 12px; font-size: 12px; color: #555; }
     #theme-toggle { display: none; }
     @media print { button, nav { display: none; } }
@@ -1006,39 +1012,41 @@
       <h2 id="sec-topology">3. Topology &amp; foreign keys</h2>
       <h3>Load order</h3>
       
-      <ol class="load-order">
         
-        <li>wards</li>
+        <ol class="load-order">
+          
+          <li><code>wards</code></li>
+          
+          <li><code>staff</code></li>
+          
+          <li><code>citizens</code></li>
+          
+          <li><code>properties</code></li>
+          
+          <li><code>contractors</code></li>
+          
+          <li><code>tenancies</code></li>
+          
+          <li><code>council_tax_accounts</code></li>
+          
+          <li><code>safeguarding_referrals</code></li>
+          
+          <li><code>repair_work_orders</code></li>
+          
+          <li><code>rent_ledger</code></li>
+          
+          <li><code>payment_transactions</code></li>
+          
+          <li><code>legacy_audit_log</code></li>
+          
+          <li><code>housing_benefit_claims</code></li>
+          
+          <li><code>electoral_roll_staging</code></li>
+          
+          <li><code>case_correspondence</code></li>
+          
+        </ol>
         
-        <li>staff</li>
-        
-        <li>citizens</li>
-        
-        <li>properties</li>
-        
-        <li>contractors</li>
-        
-        <li>tenancies</li>
-        
-        <li>council_tax_accounts</li>
-        
-        <li>safeguarding_referrals</li>
-        
-        <li>repair_work_orders</li>
-        
-        <li>rent_ledger</li>
-        
-        <li>payment_transactions</li>
-        
-        <li>legacy_audit_log</li>
-        
-        <li>housing_benefit_claims</li>
-        
-        <li>electoral_roll_staging</li>
-        
-        <li>case_correspondence</li>
-        
-      </ol>
       
 
       
