@@ -142,16 +142,16 @@ def _render_index_html(
 <body>
   <div class="wrap">
     <header>
-      <h1>SchemaFirst live demo &amp; test runs</h1>
-      <p>Read-only PostgreSQL and SQLite pre-migration auditor. Run one command before a migration to surface missing PKs, circular FKs, sequence lag, encoding corruption, and unmasked PII without writing raw cell values to disk.</p>
+      <h1>SchemaFirst live demo</h1>
+      <p>Read-only PostgreSQL and SQLite schema auditor. Run one command before a migration to find missing primary keys, circular foreign keys, sequence lag, encoding issues, and unmasked PII without writing raw row data to disk.</p>
       <p><code>schemafirst audit --db postgresql+psycopg://readonly@host:5432/db --out-dir ./audit_out</code></p>
     </header>
     <main>
-      <h2>Start here (best examples to inspect)</h2>
+      <h2>Best reports to look at first</h2>
       <ul>
-        <li><a href="dossiers/council.html"><strong>UK Council Legacy DB (SQLite, 36.8k rows, score 48/100)</strong></a>: full walkthrough showing missing PKs, inferred shadow FKs, orphan counts, CP1252 mojibake, UK NINO/NHS patterns, and generated dbt SQL.</li>
-        <li><a href="dossiers/dirty_legacy.html"><strong>Dirty Legacy Postgres (PG 16, score 67/100)</strong></a>: shows PostgreSQL <code>MONEY</code>/<code>BYTEA</code>, sequence lag (<code>setval()</code> reset SQL), impossible dates (<code>1990-02-30</code>), and composite PKs.</li>
-        <li><a href="dossiers/odoo_erp.html"><strong>Odoo ERP (PG 16, 168 tables)</strong></a>: real third-party ERP schema showing missing PKs for logical replication and 197 circular FK cycles.</li>
+        <li><a href="dossiers/council.html">UK Council legacy DB (SQLite, 36.8k rows, 48/100)</a>: missing primary keys, inferred shadow FKs, orphan counts, CP1252 mojibake, UK NINO/NHS patterns, and generated dbt SQL.</li>
+        <li><a href="dossiers/dirty_legacy.html">Dirty legacy Postgres (PG 16, 67/100)</a>: PostgreSQL <code>MONEY</code> and <code>BYTEA</code> columns, sequence lag with <code>setval()</code> reset SQL, impossible dates (<code>1990-02-30</code>), and composite primary keys.</li>
+        <li><a href="dossiers/odoo_erp.html">Odoo ERP (PG 16, 168 tables)</a>: real open-source ERP schema with missing primary keys for logical replication and 197 circular FK cycles.</li>
       </ul>
 
       <section class="kpi-strip" aria-label="Forward-test summary">
