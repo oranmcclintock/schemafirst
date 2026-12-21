@@ -527,7 +527,7 @@ def generate_diagnostic_sql_pack(
 
 def compile_dbt_package(profile_path: str = "profile.json", out_dir: str = "generated_dbt") -> list[str]:
     """Compiles profile.json into a production-ready dbt staging project and diagnostic packs."""
-    with open(profile_path, "r", encoding="utf-8") as f:
+    with open(profile_path, encoding="utf-8") as f:
         profile = json.load(f)
 
     dialect = profile.get("metadata", {}).get("dialect", "postgresql")

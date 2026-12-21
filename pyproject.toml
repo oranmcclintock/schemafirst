@@ -8,7 +8,7 @@ version = "2.3.1"
 description = "SchemaFirst: Read-only schema auditor, shadow FK inference, and dbt compiler"
 authors = [{ name = "Oran McClintock" }]
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 requires-python = ">=3.10"
 dependencies = [
     "sqlalchemy>=2.0.0",
@@ -46,3 +46,10 @@ py-modules = [
     "templates/dbt_staging_model.sql.j2",
     "templates/dbt_schema.yml.j2",
 ]
+
+[tool.ruff]
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "BLE"]
+ignore = ["E501"]

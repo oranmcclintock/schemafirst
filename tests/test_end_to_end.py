@@ -63,11 +63,11 @@ def test_full_pipeline_end_to_end(tmp_path):
     reportgen.generate_report(profile_path=profile_json_path, out_path=html_report_path, dbt_dir=dbt_dir)
     assert os.path.exists(html_report_path)
 
-    with open(profile_json_path, "r", encoding="utf-8") as pf:
+    with open(profile_json_path, encoding="utf-8") as pf:
         profile_content = pf.read()
         profile_data = json.loads(profile_content)
 
-    with open(html_report_path, "r", encoding="utf-8") as hf:
+    with open(html_report_path, encoding="utf-8") as hf:
         html_content = hf.read()
 
     # Criterion 3: Raw NINOs detected by shadow_uk_nino AND Zero-PII output (no raw or partial masks)
@@ -114,7 +114,7 @@ def test_full_pipeline_end_to_end(tmp_path):
     # Criterion 5: Multi-flaw columns generate nested SQL expressions in stg_citizens.sql
     stg_citizens_path = os.path.join(dbt_dir, "models", "staging", "stg_citizens.sql")
     assert os.path.exists(stg_citizens_path)
-    with open(stg_citizens_path, "r", encoding="utf-8") as sf:
+    with open(stg_citizens_path, encoding="utf-8") as sf:
         citizens_sql = sf.read()
 
     # Column legacy_notes has null byte poison, shadow_uk_nino, shadow_nhs_number, legacy_redaction_markers
@@ -128,7 +128,7 @@ def test_full_pipeline_end_to_end(tmp_path):
 
     stg_rent_ledger_path = os.path.join(dbt_dir, "models", "staging", "stg_rent_ledger.sql")
     assert os.path.exists(stg_rent_ledger_path)
-    with open(stg_rent_ledger_path, "r", encoding="utf-8") as rf:
+    with open(stg_rent_ledger_path, encoding="utf-8") as rf:
         rent_ledger_sql = rf.read()
     assert "REGEXP_REPLACE(CAST(" not in rent_ledger_sql
     assert 'CASE WHEN "arrears_months" < 0 THEN NULL ELSE "arrears_months" END' in rent_ledger_sql

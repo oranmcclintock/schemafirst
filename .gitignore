@@ -17,6 +17,8 @@ audit_output/
 .venv/
 *.egg-info/
 .pytest_cache/
+.ruff_cache/
+benchmarks/.cache/
 
 # Local developer/agent tooling
 .agents/

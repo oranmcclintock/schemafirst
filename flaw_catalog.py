@@ -101,7 +101,7 @@ def load_rules(rules_path: str | None = None) -> dict:
     cache_key = (abs_path, mtime)
     if cache_key in _RULES_CACHE:
         return _RULES_CACHE[cache_key]
-    with open(abs_path, "r", encoding="utf-8") as f:
+    with open(abs_path, encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
     _RULES_CACHE[cache_key] = data
     return data
