@@ -32,13 +32,14 @@ def _find_scorecards(scorecards_dir: Path) -> dict[str, dict[str, Any]]:
 def _render_index_html(
     merged: dict[str, Any],
     base_url: str,
-    available_dossiers: dict[str, bool],
+    dossier_entries: list[dict[str, Any]],
 ) -> str:
     base_clean = base_url.rstrip("/")
     canonical = f"{base_clean}/"
     totals = merged["totals"]
     versions = merged["versions"]
     gen_at = html.escape(str(merged["generated_at"])[:19].replace("T", " ") + " UTC")
+    seed_val = next((sc.get("seed") for sc in versions.values() if "seed" in sc), "42")
 
     json_ld = json.dumps(
         {
@@ -83,22 +84,24 @@ def _render_index_html(
             "</tr>"
         )
 
-    dossier_items: list[str] = []
-    if available_dossiers.get("council"):
-        dossier_items.append(
-            '<li><a href="dossiers/council.html">UK Council Legacy Demo (15 tables, 36.8k rows, SQLite)</a> '
-            '&mdash; missing PKs, shadow FKs, CP1252 mojibake, UK NINO/NHS Shadow PII.</li>'
-        )
-    if available_dossiers.get("odoo"):
-        dossier_items.append(
-            '<li><a href="dossiers/odoo.html">Odoo ERP Production Schema (168 tables, PostgreSQL 16)</a> '
-            '&mdash; real third-party ERP schema audited live on PG 16.</li>'
-        )
-    if available_dossiers.get("canvas"):
-        dossier_items.append(
-            '<li><a href="dossiers/canvas.html">Canvas LMS Production Schema (227 tables, PostgreSQL 16)</a> '
-            '&mdash; real third-party LMS schema audited live on PG 16.</li>'
-        )
+    tier_labels = [
+        ("oss_production", "Real Third-Party OSS Production Schemas (Live PG 16)"),
+        ("chaos_fuzzer", f"Weekly Rotating Chaos Fuzzer (Live PG 16, seed={seed_val})"),
+        ("curated_fixtures", "Curated Adversarial Regression Schemas (Live PG 16)"),
+        ("sqlite_demo", "SQLite Reference Demo"),
+    ]
+    dossier_sections: list[str] = []
+    for tkey, tlabel in tier_labels:
+        items = [d for d in dossier_entries if d["tier"] == tkey]
+        if not items:
+            continue
+        li_html = []
+        for d in items:
+            href = html.escape(d["href"])
+            name = html.escape(d["name"])
+            meta = html.escape(d["meta"])
+            li_html.append(f'<li><a href="{href}"><code>{name}</code></a> &mdash; {meta}</li>')
+        dossier_sections.append(f"<h3>{html.escape(tlabel)}</h3>\n      <ul>\n        " + "\n        ".join(li_html) + "\n      </ul>")
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -155,10 +158,8 @@ def _render_index_html(
         Raw machine-readable evidence: <a href="latest_scorecard.json">latest_scorecard.json</a> &middot; <a href="profile.json">profile.json</a> &middot; <a href="https://github.com/oranmcclintock/schemafirst">GitHub Repo</a>
       </div>
 
-      <h2>Live Sample Dossiers</h2>
-      <ul>
-        {"".join(dossier_items)}
-      </ul>
+      <h2>Live Dossiers Generated From This Run ({len(dossier_entries)})</h2>
+      {"".join(dossier_sections)}
 
       <h2>PostgreSQL 14 / 16 / 17 / 18 Forward-Test Matrix</h2>
       <div class="table-wrap" tabindex="0">
@@ -233,14 +234,46 @@ def build_site(
     }
     (out_dir / "latest_scorecard.json").write_text(json.dumps(merged, indent=2), encoding="utf-8")
 
-    # Copy dossiers
-    available_dossiers: dict[str, bool] = {"council": False, "odoo": False, "canvas": False}
+    # Dynamically discover all dossiers from PG 16 forward-test run + SQLite council demo
+    pg16_details = {
+        d["database"]: d
+        for d in (scorecards.get("pg16", {}).get("details", []))
+        if "database" in d
+    }
+    dossier_entries: list[dict[str, Any]] = []
+
+    if dossiers_dir and dossiers_dir.exists():
+        for html_src in sorted(dossiers_dir.glob("*/migration_readiness_report.html")):
+            dbname = html_src.parent.name
+            dest_name = f"{dbname}.html"
+            shutil.copy2(html_src, dossiers_out / dest_name)
+            detail = pg16_details.get(dbname, {})
+            tier = detail.get("tier", "oss_production")
+            tables = detail.get("tables", "?")
+            score = detail.get("readiness_score")
+            score_txt = f"score {score}/100" if score is not None else "audited"
+            sql_ok = int(detail.get("diag_passed", 0)) + int(detail.get("stg_passed", 0))
+            sql_tot = int(detail.get("diag_total", 0)) + int(detail.get("stg_total", 0))
+            dossier_entries.append({
+                "tier": tier,
+                "name": dbname,
+                "href": f"dossiers/{dest_name}",
+                "meta": f"{tables} tables, {score_txt}, {sql_ok}/{sql_tot} live SQL passed",
+            })
+
+    if strict and not dossier_entries:
+        raise FileNotFoundError(f"No PG 16 dossiers found under {dossiers_dir}")
 
     council_html = demo_dossier_dir / "migration_readiness_report.html"
     council_profile = demo_dossier_dir / "profile.json"
     if council_html.exists():
         shutil.copy2(council_html, dossiers_out / "council.html")
-        available_dossiers["council"] = True
+        dossier_entries.append({
+            "tier": "sqlite_demo",
+            "name": "uk_council_legacy_sqlite",
+            "href": "dossiers/council.html",
+            "meta": "15 tables, 36.8k rows — missing PKs, shadow FKs, CP1252 mojibake, UK NINO/NHS Shadow PII",
+        })
     elif strict:
         raise FileNotFoundError(f"Missing council demo HTML: {council_html}")
 
@@ -249,17 +282,9 @@ def build_site(
     elif strict:
         raise FileNotFoundError(f"Missing council profile.json: {council_profile}")
 
-    for key, sub in (("odoo", "odoo_erp"), ("canvas", "canvas_lms")):
-        src = (dossiers_dir / sub / "migration_readiness_report.html") if dossiers_dir else None
-        if src and src.exists():
-            shutil.copy2(src, dossiers_out / f"{key}.html")
-            available_dossiers[key] = True
-        elif strict:
-            raise FileNotFoundError(f"Missing PG16 dossier for {sub}: {src}")
-
     # Write index.html
     (out_dir / "index.html").write_text(
-        _render_index_html(merged, base_url, available_dossiers),
+        _render_index_html(merged, base_url, dossier_entries),
         encoding="utf-8",
     )
 
@@ -272,10 +297,7 @@ def build_site(
         encoding="utf-8",
     )
 
-    urls = [f"{base_clean}/"]
-    for key in ("council", "odoo", "canvas"):
-        if available_dossiers[key]:
-            urls.append(f"{base_clean}/dossiers/{key}.html")
+    urls = [f"{base_clean}/"] + [f"{base_clean}/{d['href']}" for d in dossier_entries]
     sitemap_entries = "\n".join(f"  <url><loc>{html.escape(u)}</loc></url>" for u in urls)
     (out_dir / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -295,12 +317,8 @@ def build_site(
         f"- Machine-Readable Scorecard: {base_clean}/latest_scorecard.json",
         f"- Sample Audit Profile JSON: {base_clean}/profile.json",
     ]
-    if available_dossiers["council"]:
-        llms_lines.append(f"- UK Council Legacy Demo Dossier: {base_clean}/dossiers/council.html")
-    if available_dossiers["odoo"]:
-        llms_lines.append(f"- Odoo ERP (168 tables, PG 16) Dossier: {base_clean}/dossiers/odoo.html")
-    if available_dossiers["canvas"]:
-        llms_lines.append(f"- Canvas LMS (227 tables, PG 16) Dossier: {base_clean}/dossiers/canvas.html")
+    for d in dossier_entries:
+        llms_lines.append(f"- {d['name']} ({d['meta']}): {base_clean}/{d['href']}")
     (out_dir / "llms.txt").write_text("\n".join(llms_lines) + "\n", encoding="utf-8")
 
     return out_dir

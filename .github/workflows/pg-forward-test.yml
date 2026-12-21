@@ -104,12 +104,17 @@ jobs:
           path: benchmarks/scorecard-pg${{ matrix.pg_version }}.json
           if-no-files-found: ignore
 
-      - name: Stage PG 16 production dossiers for GitHub Pages
+      - name: Stage all PG 16 dossiers for GitHub Pages
         if: success() && matrix.pg_version == '16'
         run: |
-          mkdir -p benchmarks/dossiers-pg16/odoo_erp benchmarks/dossiers-pg16/canvas_lms
-          cp /tmp/sf_bench/pg16/odoo_erp/migration_readiness_report.html benchmarks/dossiers-pg16/odoo_erp/
-          cp /tmp/sf_bench/pg16/canvas_lms/migration_readiness_report.html benchmarks/dossiers-pg16/canvas_lms/
+          mkdir -p benchmarks/dossiers-pg16
+          for d in /tmp/sf_bench/pg16/*/; do
+            name=$(basename "$d")
+            if [ -f "${d}migration_readiness_report.html" ]; then
+              mkdir -p "benchmarks/dossiers-pg16/${name}"
+              cp "${d}migration_readiness_report.html" "benchmarks/dossiers-pg16/${name}/"
+            fi
+          done
 
       - name: Upload PG 16 dossiers artifact
         if: success() && matrix.pg_version == '16'

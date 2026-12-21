@@ -79,8 +79,8 @@ def test_build_site_emits_all_artifacts_and_conserves_totals(tmp_path: Path):
     for rel in (
         "index.html",
         "dossiers/council.html",
-        "dossiers/odoo.html",
-        "dossiers/canvas.html",
+        "dossiers/odoo_erp.html",
+        "dossiers/canvas_lms.html",
         "latest_scorecard.json",
         "profile.json",
         "CNAME",
@@ -92,7 +92,7 @@ def test_build_site_emits_all_artifacts_and_conserves_totals(tmp_path: Path):
 
     assert (out_dir / "CNAME").read_text(encoding="utf-8").strip() == "schemafirst.parkanore.com"
     assert "Sitemap: https://schemafirst.parkanore.com/sitemap.xml" in (out_dir / "robots.txt").read_text(encoding="utf-8")
-    assert "/dossiers/odoo.html" in (out_dir / "sitemap.xml").read_text(encoding="utf-8")
+    assert "/dossiers/odoo_erp.html" in (out_dir / "sitemap.xml").read_text(encoding="utf-8")
     assert (out_dir / "llms.txt").read_text(encoding="utf-8").startswith("# SchemaFirst")
 
     merged = json.loads((out_dir / "latest_scorecard.json").read_text(encoding="utf-8"))
@@ -120,6 +120,7 @@ def test_build_site_emits_all_artifacts_and_conserves_totals(tmp_path: Path):
 def test_build_site_strict_fails_on_missing_dossier(tmp_path: Path):
     sc_dir, dossiers_dir, demo_dir = _seed_inputs(tmp_path)
     (dossiers_dir / "odoo_erp" / "migration_readiness_report.html").unlink()
+    (dossiers_dir / "canvas_lms" / "migration_readiness_report.html").unlink()
     out_dir = tmp_path / "_site"
 
     with pytest.raises(FileNotFoundError):
