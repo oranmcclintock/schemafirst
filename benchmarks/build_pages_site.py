@@ -85,10 +85,10 @@ def _render_index_html(
         )
 
     tier_labels = [
-        ("oss_production", "Real Third-Party OSS Production Schemas (Live PG 16)"),
-        ("chaos_fuzzer", f"Weekly Rotating Chaos Fuzzer (Live PG 16, seed={seed_val})"),
-        ("curated_fixtures", "Curated Adversarial Regression Schemas (Live PG 16)"),
-        ("sqlite_demo", "SQLite Reference Demo"),
+        ("oss_production", "Open-source Postgres schemas (PG 16)"),
+        ("chaos_fuzzer", f"Weekly randomized schemas (PG 16, seed {seed_val})"),
+        ("curated_fixtures", "Edge-case regression schemas (PG 16)"),
+        ("sqlite_demo", "SQLite demo"),
     ]
     dossier_sections: list[str] = []
     for tkey, tlabel in tier_labels:
@@ -100,7 +100,7 @@ def _render_index_html(
             href = html.escape(d["href"])
             name = html.escape(d["name"])
             meta = html.escape(d["meta"])
-            li_html.append(f'<li><a href="{href}"><code>{name}</code></a> &mdash; {meta}</li>')
+            li_html.append(f'<li><a href="{href}"><code>{name}</code></a>: {meta}</li>')
         dossier_sections.append(f"<h3>{html.escape(tlabel)}</h3>\n      <ul>\n        " + "\n        ".join(li_html) + "\n      </ul>")
 
     return f"""<!DOCTYPE html>
@@ -142,26 +142,26 @@ def _render_index_html(
 <body>
   <div class="wrap">
     <header>
-      <h1>SchemaFirst &mdash; Live Pre-Migration Audit Dossiers</h1>
-      <p>Read-only PostgreSQL &amp; SQLite schema auditor and dbt staging generator. Updated automatically from our weekly PG 14/16/17/18 forward-test CI.</p>
+      <h1>SchemaFirst live demo &amp; test runs</h1>
+      <p>Read-only PostgreSQL and SQLite schema auditor and dbt staging generator. Rebuilt automatically from weekly PG 14, 16, 17, and 18 test runs.</p>
     </header>
     <main>
       <section class="kpi-strip" aria-label="Forward-test summary">
-        <div class="stat-card"><div class="stat-label">Live Audits Passed</div><div class="stat-val">{totals["audits_passed"]}/{totals["audits_total"]}</div></div>
-        <div class="stat-card"><div class="stat-label">SQL Queries Executed</div><div class="stat-val">{totals["sql_passed"]}/{totals["sql_executed"]}</div></div>
-        <div class="stat-card"><div class="stat-label">Tables Audited</div><div class="stat-val">{totals["tables"]}</div></div>
-        <div class="stat-card"><div class="stat-label">Last Updated</div><div class="stat-val" style="font-size:14px">{gen_at}</div></div>
+        <div class="stat-card"><div class="stat-label">Audits passed</div><div class="stat-val">{totals["audits_passed"]}/{totals["audits_total"]}</div></div>
+        <div class="stat-card"><div class="stat-label">SQL queries run</div><div class="stat-val">{totals["sql_passed"]}/{totals["sql_executed"]}</div></div>
+        <div class="stat-card"><div class="stat-label">Tables checked</div><div class="stat-val">{totals["tables"]}</div></div>
+        <div class="stat-card"><div class="stat-label">Last run</div><div class="stat-val" style="font-size:14px">{gen_at}</div></div>
       </section>
 
       <div class="callout">
-        Zero-PII &amp; read-only (<code>default_transaction_read_only=on</code> + <code>statement_timeout</code>).
-        Raw machine-readable evidence: <a href="latest_scorecard.json">latest_scorecard.json</a> &middot; <a href="profile.json">profile.json</a> &middot; <a href="https://github.com/oranmcclintock/schemafirst">GitHub Repo</a>
+        Read-only (<code>default_transaction_read_only=on</code>, <code>statement_timeout</code>) with no raw cell values written to disk.
+        JSON outputs: <a href="latest_scorecard.json">latest_scorecard.json</a>, <a href="profile.json">profile.json</a>, <a href="https://github.com/oranmcclintock/schemafirst">GitHub</a>.
       </div>
 
-      <h2>Live Dossiers Generated From This Run ({len(dossier_entries)})</h2>
+      <h2>Sample reports from this run ({len(dossier_entries)})</h2>
       {"".join(dossier_sections)}
 
-      <h2>PostgreSQL 14 / 16 / 17 / 18 Forward-Test Matrix</h2>
+      <h2>PostgreSQL 14, 16, 17, and 18 test matrix</h2>
       <div class="table-wrap" tabindex="0">
         <table>
           <thead>
@@ -272,7 +272,7 @@ def build_site(
             "tier": "sqlite_demo",
             "name": "uk_council_legacy_sqlite",
             "href": "dossiers/council.html",
-            "meta": "15 tables, 36.8k rows — missing PKs, shadow FKs, CP1252 mojibake, UK NINO/NHS Shadow PII",
+            "meta": "15 tables, 36.8k rows (missing PKs, shadow FKs, CP1252 mojibake, UK NINO/NHS patterns)",
         })
     elif strict:
         raise FileNotFoundError(f"Missing council demo HTML: {council_html}")

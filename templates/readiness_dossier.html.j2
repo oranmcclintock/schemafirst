@@ -407,7 +407,7 @@
       <div id="table-profiles">
         {% for tname, tmeta in tables.items() %}
         <details>
-          <summary>{{ tname }} &mdash; {{ tmeta.table_readiness_score }}/100 ({{ tmeta.row_count_estimate }} rows, {{ tmeta.columns|length }} cols)</summary>
+          <summary>{{ tname }}: {{ tmeta.table_readiness_score }}/100 ({{ tmeta.row_count_estimate }} rows, {{ tmeta.columns|length }} cols)</summary>
           <div class="details-body">
             <p>
               pk: <code>{{ tmeta.declared_pk or "none" }}</code> &middot;
