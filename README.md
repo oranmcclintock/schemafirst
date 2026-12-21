@@ -1,5 +1,7 @@
 # SchemaFirst (`schemafirst`)
 
+[![PG 14/16/17/18 Forward-Test](https://github.com/oranmcclintock/schemafirst/actions/workflows/pg-forward-test.yml/badge.svg)](https://github.com/oranmcclintock/schemafirst/actions/workflows/pg-forward-test.yml)
+
 `schemafirst` (v2.3.1) is an open-source, read-only pre-migration profiler and dbt staging generator for SQLite and PostgreSQL. It inspects legacy schemas before a migration, scores readiness across four defect categories, and outputs a static HTML dossier, a JSON evidence file, a dbt staging project (`dbt_project.yml` + `models/staging/`), and dialect-aware diagnostic SQL.
 
 Verified live against PostgreSQL 14 & 16 across 15 schemas (10 curated + 5 fuzzed, 30 audits, 348/348 generated SQL queries) with a 100.0% execution success rate.

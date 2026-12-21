@@ -439,6 +439,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="SchemaFirst 2-tier PostgreSQL forward-testing benchmark.")
     parser.add_argument("--pg14-port", type=int, default=5438)
     parser.add_argument("--pg16-port", type=int, default=5439)
+    parser.add_argument(
+        "--pg-target",
+        action="append",
+        default=None,
+        metavar="LABEL:PORT",
+        help="Target Postgres instance as label:port (e.g. pg17:5432). Repeatable; overrides --pg14-port/--pg16-port.",
+    )
     parser.add_argument("--fuzz-count", type=int, default=5)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
@@ -462,7 +469,15 @@ def main() -> None:
         fname, fddl, fschema = generate_fuzzed_schema(rng, i)
         workloads.append((fname, "str", fddl, fschema))
 
-    pg_instances = [("pg14", args.pg14_port), ("pg16", args.pg16_port)]
+    if args.pg_target:
+        pg_instances: list[tuple[str, int]] = []
+        for spec in args.pg_target:
+            if ":" not in spec:
+                parser.error(f"Invalid --pg-target {spec!r}; expected LABEL:PORT (e.g. pg17:5432)")
+            label, port_str = spec.rsplit(":", 1)
+            pg_instances.append((label.strip(), int(port_str)))
+    else:
+        pg_instances = [("pg14", args.pg14_port), ("pg16", args.pg16_port)]
     results: list[dict[str, Any]] = []
     tot_diag = tot_diag_ok = tot_stg = tot_stg_ok = 0
     schemas_ok = 0

@@ -1,0 +1,107 @@
+name: PG Forward-Test Matrix
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "profiler.py"
+      - "flaw_catalog.py"
+      - "codegen.py"
+      - "reportgen.py"
+      - "rules.yaml"
+      - "benchmarks/pg_forward_test.py"
+  pull_request:
+    branches: [main]
+    paths:
+      - "profiler.py"
+      - "flaw_catalog.py"
+      - "codegen.py"
+      - "reportgen.py"
+      - "rules.yaml"
+      - "benchmarks/pg_forward_test.py"
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  forward-test:
+    name: PostgreSQL ${{ matrix.pg_version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pg_version: ["14", "16", "17", "18"]
+    services:
+      postgres:
+        image: postgres:${{ matrix.pg_version }}
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: sf
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package with postgres and dev extras
+        run: pip install -e ".[postgres,dev]"
+
+      - name: Cache public SQL benchmark dumps
+        uses: actions/cache@v4
+        with:
+          path: benchmarks/.cache
+          key: pg-forward-test-sql-v1
+
+      - name: Run PostgreSQL forward-test benchmark
+        env:
+          PG_VER: ${{ matrix.pg_version }}
+        run: |
+          python benchmarks/pg_forward_test.py \
+            --pg-target "pg${PG_VER}:5432" \
+            --fuzz-count 5 \
+            --seed 42 \
+            --out "benchmarks/scorecard-pg${PG_VER}.json"
+
+      - name: Upload scorecard artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scorecard-pg${{ matrix.pg_version }}
+          path: benchmarks/scorecard-pg${{ matrix.pg_version }}.json
+          if-no-files-found: ignore
+
+      - name: Open deduped regression issue on failure
+        if: failure() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PG_VER: ${{ matrix.pg_version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          TITLE="Forward-test regression on PostgreSQL ${PG_VER}"
+          EXISTING=$(gh issue list -R "${REPO}" --state open --label "forward-test-regression" --search "${TITLE} in:title" --json number --jq '.[0].number // empty')
+          if [ -z "${EXISTING}" ]; then
+            gh label create "forward-test-regression" -R "${REPO}" --color "D93F0B" --description "Automated PostgreSQL forward-test failure" 2>/dev/null || true
+            gh issue create -R "${REPO}" \
+              --title "${TITLE}" \
+              --label "forward-test-regression" \
+              --body "The PostgreSQL ${PG_VER} forward-test matrix job failed.\n\nRun: ${RUN_URL}"
+          else
+            gh issue comment "${EXISTING}" -R "${REPO}" \
+              --body "Still failing on PostgreSQL ${PG_VER}: ${RUN_URL}"
+          fi
