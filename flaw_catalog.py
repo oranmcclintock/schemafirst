@@ -980,8 +980,8 @@ def build_remediation_artifacts(
     else:
         if flaw_id == "impossible_or_sentinel_date":
             in_clause = ", ".join(f"'{s.replace(chr(39), chr(39) * 2)}'" for s in sentinels)
-            dbt_expr = f'CASE WHEN "{col}" IN ({in_clause}) THEN NULL ELSE CAST("{col}" AS DATE) END'
-            diag_sql = f'SELECT "{col}" FROM "{table}" WHERE "{col}" IN ({in_clause});'
+            dbt_expr = f'CASE WHEN "{col}"::text IN ({in_clause}) THEN NULL ELSE CAST("{col}" AS DATE) END'
+            diag_sql = f'SELECT "{col}" FROM "{table}" WHERE "{col}"::text IN ({in_clause});'
         elif is_money_pg and flaw_id in {"legacy_proprietary_datatype", "text_currency", "non_numeric_in_numeric_col"}:
             col_ref = f'"{col}"::text'
             if flaw_id == "legacy_proprietary_datatype":

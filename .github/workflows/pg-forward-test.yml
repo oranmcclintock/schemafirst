@@ -22,6 +22,11 @@ on:
   schedule:
     - cron: "0 6 * * 1"
   workflow_dispatch:
+    inputs:
+      seed:
+        description: "Fuzzer seed (default: 42; weekly cron rotates automatically by YYYYWW)"
+        required: false
+        default: "42"
 
 permissions:
   contents: read
@@ -65,16 +70,26 @@ jobs:
         uses: actions/cache@v4
         with:
           path: benchmarks/.cache
-          key: pg-forward-test-sql-v1
+          key: pg-forward-test-sql-v2-${{ hashFiles('benchmarks/pg_forward_test.py') }}
 
       - name: Run PostgreSQL forward-test benchmark
         env:
           PG_VER: ${{ matrix.pg_version }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SEED: ${{ github.event.inputs.seed }}
         run: |
+          if [ "${EVENT_NAME}" = "schedule" ]; then
+            SEED="$(date -u +%Y%W)"
+          elif [ -n "${INPUT_SEED}" ]; then
+            SEED="${INPUT_SEED}"
+          else
+            SEED="42"
+          fi
+          echo "Using chaos fuzzer seed=${SEED}"
           python benchmarks/pg_forward_test.py \
             --pg-target "pg${PG_VER}:5432" \
             --fuzz-count 5 \
-            --seed 42 \
+            --seed "${SEED}" \
             --out "benchmarks/scorecard-pg${PG_VER}.json"
 
       - name: Upload scorecard artifact

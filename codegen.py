@@ -28,7 +28,7 @@ DEFAULT_NULL_DATE_SENTINELS: list[str] = [
     "0000-00-00",
 ]
 
-_TEXT_TYPE_PREFIXES = ("TEXT", "VARCHAR", "CHAR", "CHARACTER", "NVARCHAR", "NCHAR", "STRING", "CLOB")
+_TEXT_TYPE_PREFIXES = ("TEXT", "VARCHAR", "CHAR", "CHARACTER", "NVARCHAR", "NCHAR", "STRING", "CLOB", "CITEXT", "NAME")
 _MONEY_TYPES = ("MONEY", "SMALLMONEY")
 _SQLITE_CONTROL_CHAR_CODES = [c for c in range(1, 32) if c not in (9, 10, 13)]
 
@@ -238,13 +238,14 @@ def compile_column_sql(
     flaw_ids = {f["flaw_id"] for f in flaws}
     ordered_flaw_names = [f["flaw_id"] for f in flaws]
     is_money = _is_money_type(declared_type)
+    is_non_text = not _is_text_type(declared_type)
     expr = quoted_col
     cast_to_text = False
     coerced_to_numeric = False
 
     def _ensure_text(current_expr: str) -> str:
         nonlocal cast_to_text
-        if is_money and not cast_to_text:
+        if (is_money or is_non_text) and not cast_to_text:
             cast_to_text = True
             return f"({current_expr})::text"
         return current_expr

@@ -905,17 +905,21 @@ def check_sequence_lag(
                         continue
 
                     last_val = seq_last_val[norm_seq]
-                    max_val = conn.execute(
-                        sa.text(f'SELECT COALESCE(MAX("{cname}"), 0) FROM "{active_schema}"."{t}"')
+                    esc_schema = active_schema.replace('"', '""')
+                    esc_tbl = t.replace('"', '""')
+                    esc_col = cname.replace('"', '""')
+                    max_val = conn.exec_driver_sql(
+                        f'SELECT COALESCE(MAX("{esc_col}"), 0) FROM "{esc_schema}"."{esc_tbl}"'
                     ).scalar()
                     if max_val is None:
                         max_val = 0
 
                     eff_last = 0 if last_val is None else int(last_val)
                     if eff_last < int(max_val):
+                        reset_seq_ref = seq_name if "." in seq_name else f'"{esc_schema}".{seq_name}'
                         reset_sql = (
-                            f"SELECT setval('{norm_seq}', "
-                            f'COALESCE((SELECT MAX("{cname}") FROM "{active_schema}"."{t}"), 1), true);'
+                            f"SELECT setval('{reset_seq_ref}', "
+                            f'COALESCE((SELECT MAX("{esc_col}") FROM "{esc_schema}"."{esc_tbl}"), 1), true);'
                         )
                         findings.append({
                             "table": t,
@@ -1039,7 +1043,13 @@ def run_profile(
                     if all(r.get(c) is not None for c in declared_pk)
                 ]
                 if pk_tuples:
-                    tuple_counts = Counter(pk_tuples)
+                    try:
+                        tuple_counts = Counter(pk_tuples)
+                    except TypeError:
+                        tuple_counts = Counter(
+                            tuple(json.dumps(v, sort_keys=True, default=str) if isinstance(v, (dict, list)) else v for v in pt)
+                            for pt in pk_tuples
+                        )
                     dup_rows = sum(cnt - 1 for cnt in tuple_counts.values() if cnt > 1)
                     if dup_rows > 0:
                         dup_rate = round(dup_rows / len(pk_tuples), 4)

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """
-2-Tier PostgreSQL Forward-Testing & SQL Success-Rate Benchmark for SchemaFirst.
+3-Tier PostgreSQL Forward-Testing & Chaos Benchmark for SchemaFirst.
 
-Tier A: 10 curated real-world / realistic PostgreSQL schemas (Pagila, Northwind,
-        Chinook, DellStore e-commerce, Gitea forge, Discourse non-public schema,
-        Cal.com scheduling, SaaS partitioned/ENUM, Finance ledger, Dirty Legacy).
-Tier B: N seeded dynamically fuzzed PostgreSQL schemas with randomized types,
-        composite PKs, non-public schemas, and adversarial dirty cell values.
+Tier 1 (`oss_production`): Real third-party OSS PostgreSQL schemas (unauthored by us):
+        Pagila, Northwind, Chinook, Noalyss ERP, Discourse, DellStore2.
+Tier 2 (`chaos_fuzzer`): Seeded dynamic chaotic fuzzer (fixed --seed 42 on PRs,
+        rotating --seed YYYYWW on weekly cron) generating exotic PG types,
+        reserved/quoted identifiers, self-FKs, multi-col FKs, views/matviews,
+        0-row tables, and 100%-NULL columns.
+Tier 3 (`curated_fixtures`): 7 hand-crafted adversarial PG regression schemas.
 
-Executes 100% of generated `diagnostics/*.sql` and substituted `stg_*.sql` live
-against PostgreSQL 14 and PostgreSQL 16 (read-only) and writes a JSON scorecard.
+Separates `load_errors`, `audit_errors`, and `sql_exec_errors` per tier so
+third-party dump quirks are never conflated with SchemaFirst runtime failures.
 """
 
 from __future__ import annotations
@@ -38,12 +40,63 @@ import reportgen  # noqa: E402
 
 CACHE_DIR = REPO_ROOT / "benchmarks" / ".cache"
 
-PUBLIC_SQL_URLS = {
-    "pagila": "https://raw.githubusercontent.com/devrimgunduz/pagila/master/pagila-schema.sql",
-    "northwind": "https://raw.githubusercontent.com/pthom/northwind_psql/master/northwind.sql",
-    "chinook": "https://raw.githubusercontent.com/lerocha/chinook-database/master/ChinookDatabase/DataSources/Chinook_PostgreSql.sql",
+# Tier 1: Real third-party OSS PostgreSQL dumps (name -> {url, expected_min_tables})
+OSS_SCHEMA_SOURCES: dict[str, dict[str, Any]] = {
+    "pagila": {
+        "url": "https://raw.githubusercontent.com/devrimgunduz/pagila/master/pagila-schema.sql",
+        "expected_min_tables": 10,
+    },
+    "northwind": {
+        "url": "https://raw.githubusercontent.com/pthom/northwind_psql/master/northwind.sql",
+        "expected_min_tables": 10,
+    },
+    "chinook": {
+        "url": "https://raw.githubusercontent.com/lerocha/chinook-database/master/ChinookDatabase/DataSources/Chinook_PostgreSql.sql",
+        "expected_min_tables": 10,
+    },
+    "noalyss_erp": {
+        "url": "https://raw.githubusercontent.com/prisma/database-schema-examples/main/postgres/noalyss-folder/schema.sql",
+        "expected_min_tables": 20,
+    },
+    "canvas_lms": {
+        "url": "https://raw.githubusercontent.com/prisma/database-schema-examples/main/postgres/canvas-lms/schema.sql",
+        "expected_min_tables": 50,
+    },
+    "odoo_erp": {
+        "url": "https://raw.githubusercontent.com/prisma/database-schema-examples/main/postgres/odoo/schema.sql",
+        "expected_min_tables": 50,
+    },
 }
 
+# Built-in contrib extensions available in stock postgres:14/16/17/18 Docker images
+_STOCK_PG_EXTENSIONS = {
+    "plpgsql",
+    "pg_trgm",
+    "hstore",
+    "citext",
+    "uuid-ossp",
+    "pgcrypto",
+    "unaccent",
+    "btree_gin",
+    "btree_gist",
+    "ltree",
+    "intarray",
+    "fuzzystrmatch",
+    "pg_stat_statements",
+}
+
+_EXT_RE = re.compile(
+    r"^\s*(?:CREATE|COMMENT\s+ON)\s+EXTENSION\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:\"|')?([a-zA-Z0-9_-]+)(?:\"|')?",
+    re.IGNORECASE,
+)
+_STRIP_LINE_PATTERNS = (
+    re.compile(r"^\s*SET\s+transaction_timeout\s*=", re.IGNORECASE),
+    re.compile(r"^\s*ALTER\s+.+\s+OWNER\s+TO\s+", re.IGNORECASE),
+    re.compile(r"^\s*(?:GRANT|REVOKE)\s+", re.IGNORECASE),
+    re.compile(r"^\s*\\(?:connect|restrict|unrestrict)\b", re.IGNORECASE),
+)
+
+# Tier 3: Hand-crafted adversarial regression fixtures
 CURATED_DDL: dict[str, tuple[str, str | None]] = {
     "dellstore_ecom": (
         """
@@ -276,8 +329,40 @@ CURATED_DDL: dict[str, tuple[str, str | None]] = {
 }
 
 
+def sanitize_oss_sql_dump(raw_sql: str) -> tuple[str, list[str]]:
+    """
+    Strip only environment-specific directives unavailable in stock postgres:XX
+    Docker images (non-contrib extensions, OWNER TO, GRANT/REVOKE, PG17-only SET,
+    psql meta-commands). Never strips CREATE TABLE / ALTER TABLE / CREATE VIEW /
+    CREATE INDEX, and records every stripped line transparently.
+    """
+    out_lines: list[str] = []
+    skipped: list[str] = []
+    for line in raw_sql.splitlines():
+        ext_m = _EXT_RE.match(line)
+        if ext_m:
+            ext_name = ext_m.group(1).lower()
+            if ext_name not in _STOCK_PG_EXTENSIONS:
+                skipped.append(line.strip())
+                out_lines.append(f"-- [schemafirst-sanitized] {line}")
+                continue
+        if any(pat.match(line) for pat in _STRIP_LINE_PATTERNS):
+            skipped.append(line.strip())
+            out_lines.append(f"-- [schemafirst-sanitized] {line}")
+            continue
+        out_lines.append(line)
+    return "\n".join(out_lines) + "\n", skipped
+
+
 def generate_fuzzed_schema(rng: random.Random, idx: int) -> tuple[str, str, str | None]:
-    """Generate a deterministic, randomized adversarial PostgreSQL schema."""
+    """
+    Generate a deterministic, chaotic PostgreSQL schema exercising:
+    - Exotic PG types: INTERVAL, INT4RANGE, CIDR, MACADDR, XML, BIT VARYING(16),
+      GENERATED ALWAYS AS (...) STORED, MONEY, BYTEA, TEXT[], JSONB, UUID
+    - Reserved & quoted identifiers: "order", "user", "First Name", "Order-ID"
+    - Self-referencing FK, multi-column composite FK, VIEW + MATERIALIZED VIEW,
+      0-row empty table, and 100%-NULL column.
+    """
     use_custom_schema = (idx % 2 == 1)
     schema_name = f"fuzz_ns_{idx}" if use_custom_schema else None
     prefix = f'"{schema_name}".' if schema_name else ""
@@ -286,21 +371,26 @@ def generate_fuzzed_schema(rng: random.Random, idx: int) -> tuple[str, str, str 
     if schema_name:
         ddl_parts.append(f'CREATE SCHEMA IF NOT EXISTS "{schema_name}";')
 
-    # Parent table
+    # 1. Reserved-word parent table with composite unique key + self-referencing FK
     ddl_parts.append(
         f"""
-        CREATE TABLE {prefix}ref_entities (
-            entity_code VARCHAR(24) PRIMARY KEY,
-            label TEXT NOT NULL,
-            meta JSONB
+        CREATE TABLE {prefix}"user" (
+            id SERIAL PRIMARY KEY,
+            tenant_id INTEGER NOT NULL,
+            ref_code VARCHAR(24) NOT NULL,
+            manager_id INTEGER REFERENCES {prefix}"user"(id),
+            "First Name" TEXT NOT NULL,
+            net_cidr CIDR,
+            device_mac MACADDR,
+            UNIQUE (tenant_id, ref_code)
         );
-        INSERT INTO {prefix}ref_entities VALUES
-          ('ENT-001', 'Alpha', '{{"v": 1}}'::jsonb),
-          ('ENT-002', 'Beta', '{{"v": 2}}'::jsonb);
+        INSERT INTO {prefix}"user" (id, tenant_id, ref_code, manager_id, "First Name", net_cidr, device_mac) VALUES
+          (1, 10, 'USR-001', NULL, 'Alice', '10.0.0.0/24', '08:00:2b:01:02:03'),
+          (2, 10, 'USR-002', 1, 'Bob', '192.168.1.0/24', '08:00:2b:01:02:04');
         """
     )
 
-    # Randomized dirty table
+    # 2. Chaotic child table with exotic PG types, reserved table/col names, composite FK, 100%-NULL col
     dirty_dates = ["'1990-02-30'", "'29/03/2023'", "'2023-03-29'", "'1900-01-01'", "'not-a-date'"]
     dirty_money = ["'$1,234.56'::money", "'$0.00'::money", "'$99.95'::money"]
     dirty_nums = ["'-42'", "'TBD'", "'Dr. Jones'", "'100.50'", "'---'", "'.'"]
@@ -313,43 +403,74 @@ def generate_fuzzed_schema(rng: random.Random, idx: int) -> tuple[str, str, str 
     ]
 
     use_composite = rng.choice([True, False])
-    pk_clause = "PRIMARY KEY (id, tenant_bucket)" if use_composite else "PRIMARY KEY (id)"
+    pk_clause = 'PRIMARY KEY ("Order-ID", tenant_id)' if use_composite else 'PRIMARY KEY ("Order-ID")'
     ddl_parts.append(
         f"""
-        CREATE TABLE {prefix}fuzz_records (
-            id SERIAL NOT NULL,
-            tenant_bucket SMALLINT NOT NULL,
-            entity_code VARCHAR(24),
+        CREATE TABLE {prefix}"order" (
+            "Order-ID" SERIAL NOT NULL,
+            tenant_id INTEGER NOT NULL,
+            ref_code VARCHAR(24),
             amount_money MONEY,
             created_date_str TEXT,
             arrears_count TEXT,
+            duration_span INTERVAL,
+            age_window INT4RANGE,
+            flags BIT VARYING(16),
+            doc_xml XML,
+            base_qty INTEGER DEFAULT 1,
+            double_qty INTEGER GENERATED ALWAYS AS (base_qty * 2) STORED,
+            always_null_col TEXT,
             tags TEXT[],
             raw_bytes BYTEA,
             free_notes TEXT,
-            {pk_clause}
+            {pk_clause},
+            FOREIGN KEY (tenant_id, ref_code) REFERENCES {prefix}"user"(tenant_id, ref_code)
         );
         """
     )
 
-    for row_i in range(1, 7):
-        ent = rng.choice(["'ENT-001'", "'ENT-002'", "'ENT-ORPHAN'"])
+    for row_i in range(1, 6):
+        ref = rng.choice(["'USR-001'", "'USR-002'"])
         d_str = rng.choice(dirty_dates)
         m_str = rng.choice(dirty_money)
         n_str = rng.choice(dirty_nums)
         note_str = rng.choice(dirty_notes)
         ddl_parts.append(
-            f"INSERT INTO {prefix}fuzz_records (id, tenant_bucket, entity_code, amount_money, created_date_str, arrears_count, tags, raw_bytes, free_notes) "
-            f"VALUES ({row_i * 10}, {row_i % 3}, {ent}, {m_str}, {d_str}, {n_str}, ARRAY['a','b'], E'\\\\x0102', {note_str});"
+            f'INSERT INTO {prefix}"order" ("Order-ID", tenant_id, ref_code, amount_money, created_date_str, arrears_count, duration_span, age_window, flags, doc_xml, base_qty, always_null_col, tags, raw_bytes, free_notes) '
+            f"VALUES ({row_i * 10}, 10, {ref}, {m_str}, {d_str}, {n_str}, INTERVAL '2 days 4 hours', '[18,65)'::int4range, B'10101', '<row id=\"{row_i}\"/>'::xml, {row_i}, NULL, ARRAY['a','b'], E'\\\\x0102', {note_str});"
         )
 
-    return f"fuzz_{idx}", "\n".join(ddl_parts), schema_name
+    # 3. 0-row empty table + VIEW + MATERIALIZED VIEW
+    ddl_parts.append(
+        f"""
+        CREATE TABLE {prefix}empty_staging (
+            id SERIAL PRIMARY KEY,
+            label TEXT,
+            created_at TIMESTAMPTZ
+        );
+        CREATE VIEW {prefix}v_active_orders AS
+            SELECT "Order-ID", tenant_id, amount_money FROM {prefix}"order";
+        CREATE MATERIALIZED VIEW {prefix}mv_user_counts AS
+            SELECT tenant_id, COUNT(*) AS cnt FROM {prefix}"user" GROUP BY tenant_id WITH DATA;
+        """
+    )
+
+    return f"chaos_{idx}", "\n".join(ddl_parts), schema_name
 
 
 def ensure_cached_sql(name: str, url: str) -> Path:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     target = CACHE_DIR / f"{name}.sql"
     if not target.exists():
-        urllib.request.urlretrieve(url, target)
+        req = urllib.request.Request(url, headers={"User-Agent": "SchemaFirst-ForwardTest/2.3"})
+        with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310
+            if getattr(resp, "status", 200) != 200:
+                raise RuntimeError(f"HTTP {resp.status} fetching {url}")
+            body = resp.read().decode("utf-8", errors="replace")
+        head = body[:200].lstrip().lower()
+        if head.startswith("<!doctype html") or head.startswith("<html"):
+            raise RuntimeError(f"Refusing to cache HTML response for {name} from {url}")
+        target.write_text(body, encoding="utf-8")
     return target
 
 
@@ -362,24 +483,50 @@ def recreate_db(port: int, dbname: str) -> None:
         conn.execute(psql.SQL("CREATE DATABASE {}").format(psql.Identifier(dbname)))
 
 
-def load_sql_file(port: int, dbname: str, sql_path: Path) -> None:
+def load_sql_file(port: int, dbname: str, sql_path: Path) -> tuple[list[str], int]:
+    """Load an OSS SQL dump after transparent sanitization; return (load_errors, skipped_count)."""
+    raw = sql_path.read_text(encoding="utf-8", errors="replace")
+    sanitized, skipped = sanitize_oss_sql_dump(raw)
+    tmp_sanitized = Path(f"/tmp/sf_bench_sanitized_{dbname}.sql")
+    tmp_sanitized.write_text(sanitized, encoding="utf-8")
+
     env = os.environ.copy()
     env["PGPASSWORD"] = "sf"
-    subprocess.run(
-        ["psql", "-h", "127.0.0.1", "-p", str(port), "-U", "postgres", "-d", dbname, "-q", "-f", str(sql_path)],
+    proc = subprocess.run(
+        ["psql", "-h", "127.0.0.1", "-p", str(port), "-U", "postgres", "-d", dbname, "-q", "-f", str(tmp_sanitized)],
         env=env,
         check=False,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
     )
+    err_lines = [ln.strip() for ln in proc.stderr.splitlines() if "ERROR:" in ln]
+    return err_lines[:10], len(skipped)
 
 
-def load_sql_str(port: int, dbname: str, sql_text: str) -> None:
+def load_sql_str(port: int, dbname: str, sql_text: str) -> list[str]:
+    try:
+        with psycopg.connect(
+            f"host=127.0.0.1 port={port} user=postgres password=sf dbname={dbname}",
+            autocommit=True,
+        ) as conn:
+            conn.execute(psql.SQL(sql_text))
+        return []
+    except psycopg.Error as exc:
+        return [str(exc).splitlines()[0]]
+
+
+def count_loaded_tables(port: int, dbname: str, schema: str | None = None) -> int:
     with psycopg.connect(
         f"host=127.0.0.1 port={port} user=postgres password=sf dbname={dbname}",
         autocommit=True,
     ) as conn:
-        conn.execute(psql.SQL(sql_text))
+        target_schema = schema or "public"
+        row = conn.execute(
+            "SELECT COUNT(*) FROM information_schema.tables "
+            "WHERE table_schema = %s AND table_type = 'BASE TABLE'",
+            (target_schema,),
+        ).fetchone()
+        return int(row[0]) if row else 0
 
 
 def execute_generated_sql(db_url: str, dbt_dir: Path, schema: str | None = None) -> dict[str, Any]:
@@ -415,8 +562,11 @@ def execute_generated_sql(db_url: str, dbt_dir: Path, schema: str | None = None)
             raw = sql_file.read_text(encoding="utf-8")
 
             def _repl(m: re.Match[str]) -> str:
-                tbl = m.group(1)
-                return f'"{schema}"."{tbl}"' if schema else f'"{tbl}"'
+                tbl = m.group(1).replace('"', '""')
+                if schema:
+                    esc_s = schema.replace('"', '""')
+                    return f'"{esc_s}"."{tbl}"'
+                return f'"{tbl}"'
 
             exec_sql = src_re.sub(_repl, raw)
             stg_total += 1
@@ -435,8 +585,59 @@ def execute_generated_sql(db_url: str, dbt_dir: Path, schema: str | None = None)
     }
 
 
+def compute_tier_scorecard(results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Aggregate honest per-tier metrics separating load, audit, and SQL execution errors."""
+    tiers: dict[str, dict[str, Any]] = {}
+    for r in results:
+        t = r["tier"]
+        bucket = tiers.setdefault(
+            t,
+            {
+                "schemas_total": 0,
+                "schemas_loaded": 0,
+                "schemas_audited": 0,
+                "schemas_passed": 0,
+                "load_errors_count": 0,
+                "audit_errors_count": 0,
+                "sql_exec_errors_count": 0,
+                "diag_passed": 0,
+                "diag_total": 0,
+                "stg_passed": 0,
+                "stg_total": 0,
+            },
+        )
+        bucket["schemas_total"] += 1
+        if r["status"] != "LOAD_ERROR":
+            bucket["schemas_loaded"] += 1
+        if r["status"] not in ("LOAD_ERROR", "AUDIT_ERROR"):
+            bucket["schemas_audited"] += 1
+        if r["status"] == "PASS":
+            bucket["schemas_passed"] += 1
+        bucket["load_errors_count"] += len(r.get("load_errors", []))
+        bucket["audit_errors_count"] += len(r.get("audit_errors", []))
+        bucket["sql_exec_errors_count"] += len(r.get("sql_exec_errors", []))
+        bucket["diag_passed"] += r.get("diag_passed", 0)
+        bucket["diag_total"] += r.get("diag_total", 0)
+        bucket["stg_passed"] += r.get("stg_passed", 0)
+        bucket["stg_total"] += r.get("stg_total", 0)
+
+    for bucket in tiers.values():
+        total = max(bucket["schemas_total"], 1)
+        loaded = max(bucket["schemas_loaded"], 1)
+        sql_tot = bucket["diag_total"] + bucket["stg_total"]
+        sql_ok = bucket["diag_passed"] + bucket["stg_passed"]
+        bucket["load_success_rate_pct"] = round(bucket["schemas_loaded"] / total * 100.0, 2)
+        bucket["audit_success_rate_pct"] = round(bucket["schemas_audited"] / loaded * 100.0, 2) if bucket["schemas_loaded"] else 0.0
+        if bucket["audit_errors_count"] > 0 or bucket["sql_exec_errors_count"] > 0:
+            raw_pct = round(sql_ok / sql_tot * 100.0, 2) if sql_tot else 0.0
+            bucket["sql_success_rate_pct"] = min(raw_pct, 99.99)
+        else:
+            bucket["sql_success_rate_pct"] = round(sql_ok / sql_tot * 100.0, 2) if sql_tot else 100.0
+    return tiers
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="SchemaFirst 2-tier PostgreSQL forward-testing benchmark.")
+    parser = argparse.ArgumentParser(description="SchemaFirst 3-tier PostgreSQL forward-testing benchmark.")
     parser.add_argument("--pg14-port", type=int, default=5438)
     parser.add_argument("--pg16-port", type=int, default=5439)
     parser.add_argument(
@@ -449,6 +650,11 @@ def main() -> None:
     parser.add_argument("--fuzz-count", type=int, default=5)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
+        "--allow-oss-load-errors",
+        action="store_true",
+        help="Do not fail exit code on upstream OSS SQL dump load errors (still fails on audit/SQL errors).",
+    )
+    parser.add_argument(
         "--out",
         default=str(REPO_ROOT / "benchmarks" / "latest_scorecard.json"),
         help="Path to write JSON scorecard",
@@ -456,18 +662,16 @@ def main() -> None:
     args = parser.parse_args()
 
     rng = random.Random(args.seed)
-    workloads: list[tuple[str, str, Any, str | None]] = []
+    # (tier, dbname, kind, src, pg_schema, expected_min_tables)
+    workloads: list[tuple[str, str, str, Any, str | None, int]] = []
 
-    # Tier A: 3 public downloaded SQL dumps + 7 curated DDL schemas = 10 schemas
-    for name, url in PUBLIC_SQL_URLS.items():
-        workloads.append((name, "file", ensure_cached_sql(name, url), None))
-    for name, (ddl, pg_schema) in CURATED_DDL.items():
-        workloads.append((name, "str", ddl, pg_schema))
-
-    # Tier B: N seeded fuzzed schemas
+    for name, spec in OSS_SCHEMA_SOURCES.items():
+        workloads.append(("oss_production", name, "url", spec["url"], None, spec["expected_min_tables"]))
     for i in range(1, args.fuzz_count + 1):
         fname, fddl, fschema = generate_fuzzed_schema(rng, i)
-        workloads.append((fname, "str", fddl, fschema))
+        workloads.append(("chaos_fuzzer", fname, "str", fddl, fschema, 2))
+    for name, (ddl, pg_schema) in CURATED_DDL.items():
+        workloads.append(("curated_fixtures", name, "str", ddl, pg_schema, 1))
 
     if args.pg_target:
         pg_instances: list[tuple[str, int]] = []
@@ -478,78 +682,123 @@ def main() -> None:
             pg_instances.append((label.strip(), int(port_str)))
     else:
         pg_instances = [("pg14", args.pg14_port), ("pg16", args.pg16_port)]
+
     results: list[dict[str, Any]] = []
-    tot_diag = tot_diag_ok = tot_stg = tot_stg_ok = 0
-    schemas_ok = 0
 
     for pg_label, port in pg_instances:
-        print(f"\n=== Forward-Testing {pg_label} (port {port}) ===")
-        for dbname, kind, src, pg_schema in workloads:
-            recreate_db(port, dbname)
-            if kind == "file":
-                load_sql_file(port, dbname, src)
+        print(f"\n=== Forward-Testing {pg_label} (port {port}, seed={args.seed}) ===")
+        for tier, dbname, kind, src, pg_schema, min_tables in workloads:
+            load_errors: list[str] = []
+            audit_errors: list[str] = []
+            sql_exec_errors: list[str] = []
+            skipped_directives = 0
+            diag_ok = diag_tot = stg_ok = stg_tot = 0
+            table_count = 0
+            score = None
+
+            # Stage 1: Load
+            try:
+                recreate_db(port, dbname)
+                if kind == "url":
+                    sql_path = ensure_cached_sql(dbname, src)
+                    psql_errs, skipped_directives = load_sql_file(port, dbname, sql_path)
+                    table_count = count_loaded_tables(port, dbname, pg_schema)
+                    if table_count < min_tables:
+                        load_errors.append(
+                            f"Loaded {table_count} tables < expected_min_tables ({min_tables})"
+                        )
+                        load_errors.extend(psql_errs[:3])
+                else:
+                    load_errors.extend(load_sql_str(port, dbname, src))
+                    if not load_errors:
+                        table_count = count_loaded_tables(port, dbname, pg_schema)
+                        if table_count < min_tables:
+                            load_errors.append(
+                                f"Loaded {table_count} tables < expected_min_tables ({min_tables})"
+                            )
+            except Exception as exc:  # noqa: BLE001
+                load_errors.append(f"{type(exc).__name__}: {exc}")
+
+            if load_errors:
+                status = "LOAD_ERROR"
             else:
-                load_sql_str(port, dbname, src)
+                # Stage 2: Audit + Codegen + Reportgen
+                db_url = f"postgresql+psycopg://postgres:sf@127.0.0.1:{port}/{dbname}"
+                out_dir = Path(f"/tmp/sf_bench/{pg_label}/{dbname}")
+                out_dir.mkdir(parents=True, exist_ok=True)
+                profile_path = out_dir / "profile.json"
+                dbt_dir = out_dir / "generated_dbt"
+                html_path = out_dir / "migration_readiness_report.html"
 
-            db_url = f"postgresql+psycopg://postgres:sf@127.0.0.1:{port}/{dbname}"
-            out_dir = Path(f"/tmp/sf_bench/{pg_label}/{dbname}")
-            out_dir.mkdir(parents=True, exist_ok=True)
-            profile_path = out_dir / "profile.json"
-            dbt_dir = out_dir / "generated_dbt"
-            html_path = out_dir / "migration_readiness_report.html"
+                try:
+                    prof = profiler.run_profile(db_url, out_path=str(profile_path), schema=pg_schema)
+                    codegen.compile_dbt_package(str(profile_path), str(dbt_dir))
+                    reportgen.generate_report(str(profile_path), str(html_path), dbt_dir=str(dbt_dir))
+                    table_count = prof["executive_summary"]["total_tables"]
+                    score = prof["executive_summary"]["overall_readiness_score"]
+                except Exception as exc:  # noqa: BLE001
+                    audit_errors.append(f"{type(exc).__name__}: {exc}")
 
-            prof = profiler.run_profile(db_url, out_path=str(profile_path), schema=pg_schema)
-            codegen.compile_dbt_package(str(profile_path), str(dbt_dir))
-            reportgen.generate_report(str(profile_path), str(html_path), dbt_dir=str(dbt_dir))
-
-            res = execute_generated_sql(db_url, dbt_dir, schema=pg_schema)
-            tot_diag += res["diag_total"]
-            tot_diag_ok += res["diag_passed"]
-            tot_stg += res["stg_total"]
-            tot_stg_ok += res["stg_passed"]
-            passed = len(res["errors"]) == 0
-            if passed:
-                schemas_ok += 1
+                if audit_errors:
+                    status = "AUDIT_ERROR"
+                else:
+                    # Stage 3: Live SQL execution
+                    res = execute_generated_sql(db_url, dbt_dir, schema=pg_schema)
+                    diag_ok, diag_tot = res["diag_passed"], res["diag_total"]
+                    stg_ok, stg_tot = res["stg_passed"], res["stg_total"]
+                    sql_exec_errors = res["errors"]
+                    status = "PASS" if not sql_exec_errors else "SQL_EXEC_ERROR"
 
             results.append({
+                "tier": tier,
                 "pg_version": pg_label,
                 "database": dbname,
                 "schema": pg_schema or "public",
-                "tables": prof["executive_summary"]["total_tables"],
-                "readiness_score": prof["executive_summary"]["overall_readiness_score"],
-                "diag_passed": res["diag_passed"],
-                "diag_total": res["diag_total"],
-                "stg_passed": res["stg_passed"],
-                "stg_total": res["stg_total"],
-                "errors": res["errors"],
+                "status": status,
+                "tables": table_count,
+                "readiness_score": score,
+                "skipped_directives_count": skipped_directives,
+                "diag_passed": diag_ok,
+                "diag_total": diag_tot,
+                "stg_passed": stg_ok,
+                "stg_total": stg_tot,
+                "load_errors": load_errors,
+                "audit_errors": audit_errors,
+                "sql_exec_errors": sql_exec_errors,
             })
 
-            status = "PASS" if passed else f"FAIL ({len(res['errors'])})"
             print(
-                f"  [{pg_label}/{dbname:<18}] {status:<10} "
-                f"tables={prof['executive_summary']['total_tables']:<3} "
-                f"diag={res['diag_passed']}/{res['diag_total']} "
-                f"stg={res['stg_passed']}/{res['stg_total']}"
+                f"  [{tier:<16}] [{pg_label}/{dbname:<18}] {status:<14} "
+                f"tables={table_count:<3} diag={diag_ok}/{diag_tot} stg={stg_ok}/{stg_tot}"
             )
-            for err in res["errors"][:3]:
+            for err in (load_errors + audit_errors + sql_exec_errors)[:3]:
                 print(f"      ERROR: {err}")
+
+    tiers_summary = compute_tier_scorecard(results)
+    tot_diag = sum(r["diag_total"] for r in results)
+    tot_diag_ok = sum(r["diag_passed"] for r in results)
+    tot_stg = sum(r["stg_total"] for r in results)
+    tot_stg_ok = sum(r["stg_passed"] for r in results)
+    tot_audit_errs = sum(len(r["audit_errors"]) for r in results)
+    tot_sql_errs = sum(len(r["sql_exec_errors"]) for r in results)
+    non_oss_load_errs = sum(len(r["load_errors"]) for r in results if r["tier"] != "oss_production")
+    oss_load_errs = sum(len(r["load_errors"]) for r in results if r["tier"] == "oss_production")
 
     total_sql = tot_diag + tot_stg
     total_sql_ok = tot_diag_ok + tot_stg_ok
-    success_rate = round((total_sql_ok / total_sql * 100.0) if total_sql else 100.0, 2)
+    overall_sql_pct = round(total_sql_ok / total_sql * 100.0, 2) if total_sql else 100.0
 
     scorecard = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "seed": args.seed,
-        "curated_schemas": len(PUBLIC_SQL_URLS) + len(CURATED_DDL),
-        "fuzzed_schemas": args.fuzz_count,
         "total_audits": len(results),
-        "audits_100pct_pass": schemas_ok,
+        "audits_100pct_pass": sum(1 for r in results if r["status"] == "PASS"),
         "diagnostic_queries_executed": tot_diag,
         "diagnostic_queries_passed": tot_diag_ok,
         "staging_models_executed": tot_stg,
         "staging_models_passed": tot_stg_ok,
-        "overall_sql_success_rate_pct": success_rate,
+        "overall_sql_success_rate_pct": overall_sql_pct,
+        "tiers": tiers_summary,
         "details": results,
     }
 
@@ -557,13 +806,22 @@ def main() -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(scorecard, indent=2), encoding="utf-8")
 
-    print("\n=== FORWARD-TEST SCORECARD ===")
-    print(f"  Audits passed:       {schemas_ok}/{len(results)}")
-    print(f"  Diagnostic SQL:      {tot_diag_ok}/{tot_diag}")
-    print(f"  Staging models SQL:  {tot_stg_ok}/{tot_stg}")
-    print(f"  Overall SQL success: {success_rate:.2f}%")
-    print(f"  Scorecard saved:     {out_path}")
-    sys.exit(0 if total_sql_ok == total_sql else 1)
+    print("\n=== 3-TIER FORWARD-TEST SCORECARD ===")
+    for tname, tdata in tiers_summary.items():
+        print(
+            f"  {tname:<18}: passed={tdata['schemas_passed']}/{tdata['schemas_total']} "
+            f"load_err={tdata['load_errors_count']} audit_err={tdata['audit_errors_count']} "
+            f"sql_err={tdata['sql_exec_errors_count']} sql={tdata['sql_success_rate_pct']:.2f}%"
+        )
+    print(f"  Scorecard saved: {out_path}")
+
+    failed = (
+        tot_audit_errs > 0
+        or tot_sql_errs > 0
+        or non_oss_load_errs > 0
+        or (oss_load_errs > 0 and not args.allow_oss_load_errors)
+    )
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == "__main__":
