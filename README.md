@@ -8,7 +8,7 @@ Verified live in CI against PostgreSQL 14, 16, 17, and 18 across 18 schemas (6 r
 
 ![SchemaFirst CLI demo](assets/demo.gif)
 
-Live demo dossier: [https://schemafirst.parkanore.com](https://schemafirst.parkanore.com) | Generated dbt & diagnostic SQL: [`demo_dossier/generated_dbt/`](demo_dossier/generated_dbt/)
+Live demo dossiers: [https://oranmcclintock.github.io/schemafirst/](https://oranmcclintock.github.io/schemafirst/) | Generated dbt & diagnostic SQL: [`demo_dossier/generated_dbt/`](demo_dossier/generated_dbt/)
 
 Want a second pair of eyes on a migration? Email a redacted `profile.json` to `oranmcclintock10@gmail.com` for a free 10-minute async teardown (Pre-Migration Cutover Kit).
 
