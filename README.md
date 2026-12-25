@@ -2,13 +2,36 @@
 
 [![PG 14/16/17/18 Forward-Test](https://github.com/oranmcclintock/schemafirst/actions/workflows/pg-forward-test.yml/badge.svg)](https://github.com/oranmcclintock/schemafirst/actions/workflows/pg-forward-test.yml)
 
-`schemafirst` (v2.3.1) is an open-source, read-only pre-migration profiler and dbt staging generator for SQLite and PostgreSQL. It inspects legacy schemas before a migration, scores readiness across four defect categories, and outputs a static HTML dossier, a JSON evidence file, a dbt staging project (`dbt_project.yml` + `models/staging/`), and dialect-aware diagnostic SQL.
+**Find every missing primary key, circular foreign key, lagged sequence, encoding bug, and unmasked PII column before a PostgreSQL or SQLite migration breaks cutover.**
 
-Verified live in CI against PostgreSQL 14, 16, 17, and 18 across 18 schemas (6 real OSS production schemas + 5 weekly randomized chaos schemas + 7 curated fixtures: 72/72 audits, 4,400+ generated SQL queries, 100.0% pass rate).
+`schemafirst` (v2.3.1) runs strictly read-only (`default_transaction_read_only=on`, `statement_timeout`, SQLite `?mode=ro`) with zero outbound network calls and zero raw cell values written to disk. Verified weekly in CI across **PostgreSQL 14, 16, 17, and 18** on 18 schemas (Canvas LMS, Odoo ERP, Noalyss ERP, Pagila, Northwind, Chinook, 5 weekly randomized schemas, and 7 legacy fixtures): **72/72 audits, 4,400+ live SQL queries, 0 runtime errors**.
+
+```text
+PostgreSQL 14-18 / SQLite (default_transaction_read_only=on, statement_timeout)
+        |  SELECT metadata + bounded sample (no writes, no network calls)
+        v
+  schemafirst audit
+        |---> migration_readiness_report.html  (offline, zero raw rows)
+        |---> generated_dbt/                   (dbt_project.yml + stg_*.sql)
+        +---> diagnostics/*_audit.sql          (run locally inside perimeter)
+```
+
+### 10-second quickstart
+
+```bash
+# Run without cloning (requires uv or pipx)
+uvx --from "git+https://github.com/oranmcclintock/schemafirst.git[postgres]" schemafirst seed-demo --out /tmp/demo.db
+uvx --from "git+https://github.com/oranmcclintock/schemafirst.git[postgres]" schemafirst audit --db sqlite:////tmp/demo.db --out-dir ./audit_out
+
+# Or install globally with pipx / pip
+pipx install "git+https://github.com/oranmcclintock/schemafirst.git[postgres]"
+```
 
 ![SchemaFirst CLI demo](assets/demo.gif)
 
-Live demo dossiers: [https://oranmcclintock.github.io/schemafirst/](https://oranmcclintock.github.io/schemafirst/) | Generated dbt & diagnostic SQL: [`demo_dossier/generated_dbt/`](demo_dossier/generated_dbt/)
+![SchemaFirst offline HTML report preview](assets/report-preview.png)
+
+Live CI-generated reports: [https://oranmcclintock.github.io/schemafirst/](https://oranmcclintock.github.io/schemafirst/) | Generated dbt & diagnostic SQL: [`demo_dossier/generated_dbt/`](demo_dossier/generated_dbt/)
 
 Want a second pair of eyes on a migration? Email a redacted `profile.json` to `oranmcclintock10@gmail.com` for a free 10-minute async teardown (Pre-Migration Cutover Kit).
 

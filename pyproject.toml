@@ -10,6 +10,32 @@ authors = [{ name = "Oran McClintock" }]
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
+keywords = [
+    "postgresql",
+    "sqlite",
+    "database-migration",
+    "dbt",
+    "schema-audit",
+    "aws-dms",
+    "data-quality",
+    "pii-detection",
+    "read-only",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = [
     "sqlalchemy>=2.0.0",
     "networkx>=3.0",
@@ -28,6 +54,12 @@ dev = [
 
 [project.scripts]
 schemafirst = "cli:main"
+
+[project.urls]
+Homepage = "https://oranmcclintock.github.io/schemafirst/"
+Repository = "https://github.com/oranmcclintock/schemafirst"
+Issues = "https://github.com/oranmcclintock/schemafirst/issues"
+Demo = "https://oranmcclintock.github.io/schemafirst/"
 
 [tool.setuptools]
 py-modules = [
