@@ -457,6 +457,13 @@ def detect_non_numeric_in_numeric_col(values: list, col_name: str, rules_dict=No
     if not strs:
         return None
     curr_re = _build_currency_regex(rules_dict)
+    numeric_like = [
+        s for s in strs
+        if PURE_NUMBER_RE.match(s.strip()) or curr_re.match(s.strip())
+    ]
+    # Guard against categorical columns like rate_plan='enterprise' or price_tier='pro'
+    if (len(numeric_like) / len(strs)) < 0.10:
+        return None
     bad = [
         s for s in strs
         if not PURE_NUMBER_RE.match(s.strip())
@@ -618,7 +625,8 @@ def detect_overloaded_freetext(values: list, col_name: str, rules_dict=None) -> 
     if not strs:
         return None
     pair_pattern = re.compile(cfg.get("packed_pair_pattern", r"[A-Za-z_]+:[A-Za-z0-9_]+"))
-    packed_count = sum(1 for s in strs if pair_pattern.search(s))
+    url_or_time_re = re.compile(r"(?i)(?:https?://\S+|mailto:\S+|\b\d{2}:\d{2}(?::\d{2})?\b)")
+    packed_count = sum(1 for s in strs if pair_pattern.search(url_or_time_re.sub(" ", s)))
     if packed_count > 0:
         rate = packed_count / len(strs)
         conf = min(1.0, rate + 0.2)

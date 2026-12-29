@@ -26,7 +26,7 @@ def print_cli_summary(profile: dict, html_report_path: str, dbt_dir: str):
     b_counts = exec_sum.get("blocker_counts", {})
 
     print("\n" + "=" * 76)
-    print(" SCHEMAFIRST MIGRATION READINESS AUDIT COMPLETE (v2.3.1)")
+    print(" SCHEMAFIRST MIGRATION READINESS AUDIT COMPLETE (v2.3.2)")
     print("=" * 76)
     print(f" Source Target:        {meta.get('source_redacted_url')}")
     print(f" Overall Readiness:    {exec_sum.get('overall_readiness_score')}/100")
@@ -136,7 +136,7 @@ def main():
     parser.add_argument(
         "--version",
         action="version",
-        version="%(prog)s 2.3.1",
+        version="%(prog)s 2.3.2",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 

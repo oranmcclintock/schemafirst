@@ -4,7 +4,7 @@
 
 **Find every missing primary key, circular foreign key, lagged sequence, encoding bug, and unmasked PII column before a PostgreSQL or SQLite migration breaks cutover.**
 
-`schemafirst` (v2.3.1) runs strictly read-only (`default_transaction_read_only=on`, `statement_timeout`, SQLite `?mode=ro`) with zero outbound network calls and zero raw cell values written to disk. Verified weekly in CI across **PostgreSQL 14, 16, 17, and 18** on 18 schemas (Canvas LMS, Odoo ERP, Noalyss ERP, Pagila, Northwind, Chinook, 5 weekly randomized schemas, and 7 legacy fixtures): **72/72 audits, 4,400+ live SQL queries, 0 runtime errors**.
+`schemafirst` (v2.3.2) runs strictly read-only (`default_transaction_read_only=on`, `lock_timeout=2000`, `statement_timeout`, SQLite `?mode=ro`) with zero outbound network calls and zero raw cell values written to disk. Verified weekly in CI across **PostgreSQL 14, 16, 17, and 18** on 18 schemas (Canvas LMS, Odoo ERP, Noalyss ERP, Pagila, Northwind, Chinook, 5 weekly randomized schemas, and 7 legacy fixtures): **72/72 audits, 4,400+ live SQL queries, 0 runtime errors**.
 
 ```text
 PostgreSQL 14-18 / SQLite (default_transaction_read_only=on, statement_timeout)
@@ -33,7 +33,12 @@ pipx install "git+https://github.com/oranmcclintock/schemafirst.git[postgres]"
 
 Live CI-generated reports: [https://oranmcclintock.github.io/schemafirst/](https://oranmcclintock.github.io/schemafirst/) | Generated dbt & diagnostic SQL: [`demo_dossier/generated_dbt/`](demo_dossier/generated_dbt/)
 
-Want a second pair of eyes on a migration? Email a redacted `profile.json` to `oranmcclintock10@gmail.com` for a free 10-minute async teardown (Pre-Migration Cutover Kit).
+### Upgrading off PostgreSQL 14 before Extended Support surcharges? (Azure Feb 1 / AWS Mar 1)
+
+The CLI above is MIT-licensed and free forever. If you want an engineering sign-off before cutover, I offer a **48-hour Async PG 14 to 16/17 Cutover Kit** (fixed fee: **£750 / $950** for the first 2 teams, £1,750 / $2,200 standard, card or invoice):
+- **What the CLI does not give you:** A human-authored Cutover & Rollback Runbook covering `glibc` collation drift, lock-safe DDL sequencing, extension and PL/pgSQL breaking changes, and zero-downtime upgrade steps tailored to your schema.
+- **Guarantee:** If the audit finds no actionable cutover blockers, you pay £0.
+- **Start in 2 minutes (no raw data):** Email your `profile.json` summary (or `pg_dump --schema-only`) to `oranmcclintock10@gmail.com` for a free 10-minute async teardown first.
 
 ## Core invariants
 
