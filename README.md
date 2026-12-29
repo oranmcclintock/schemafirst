@@ -4,7 +4,7 @@
 
 **Find every missing primary key, circular foreign key, lagged sequence, encoding bug, and unmasked PII column before a PostgreSQL or SQLite migration breaks cutover.**
 
-`schemafirst` (v2.3.1) runs strictly read-only (`default_transaction_read_only=on`, `statement_timeout`, SQLite `?mode=ro`) with zero outbound network calls and zero raw cell values written to disk. Verified weekly in CI across **PostgreSQL 14, 16, 17, and 18** on 18 schemas (Canvas LMS, Odoo ERP, Noalyss ERP, Pagila, Northwind, Chinook, 5 weekly randomized schemas, and 7 legacy fixtures): **72/72 audits, 4,400+ live SQL queries, 0 runtime errors**.
+`schemafirst` (v2.3.2) runs strictly read-only (`default_transaction_read_only=on`, `lock_timeout=2000`, `statement_timeout`, SQLite `?mode=ro`) with zero outbound network calls and zero raw cell values written to disk. Verified weekly in CI across **PostgreSQL 14, 16, 17, and 18** on 18 schemas (Canvas LMS, Odoo ERP, Noalyss ERP, Pagila, Northwind, Chinook, 5 weekly randomized schemas, and 7 legacy fixtures): **72/72 audits, 4,400+ live SQL queries, 0 runtime errors**.
 
 ```text
 PostgreSQL 14-18 / SQLite (default_transaction_read_only=on, statement_timeout)
@@ -33,7 +33,16 @@ pipx install "git+https://github.com/oranmcclintock/schemafirst.git[postgres]"
 
 Live CI-generated reports: [https://oranmcclintock.github.io/schemafirst/](https://oranmcclintock.github.io/schemafirst/) | Generated dbt & diagnostic SQL: [`demo_dossier/generated_dbt/`](demo_dossier/generated_dbt/)
 
-Want a second pair of eyes on a migration? Email a redacted `profile.json` to `oranmcclintock10@gmail.com` for a free 10-minute async teardown (Pre-Migration Cutover Kit).
+### Upgrading off PostgreSQL 14 before Extended Support surcharges? (Azure Feb 1 / AWS Mar 1)
+
+`schemafirst` is MIT-licensed and free. It automates structural pre-flight checks before a PostgreSQL 14 to 16/17/18 upgrade or migration, while keeping scope transparent:
+
+| Scope | Status |
+| :--- | :--- |
+| Missing PKs, LOB/encoding corruption, shadow FKs, orphan counts, sequence lag (`setval()`), PG 14 Extended Support alert, dbt staging + diagnostic SQL | **Automated in v2.3.2** |
+| `glibc` collation drift (`datcollversion`), `pg_extension` compatibility, `wal_level`/`relreplident`, `UNLOGGED` tables, `INT4` sequence saturation | **Planned (v2.4)** |
+
+Questions, bug reports, or feedback on a dev/staging run: open a [GitHub Issue](https://github.com/oranmcclintock/schemafirst/issues) or email `oranmcclintock10@gmail.com`.
 
 ## Core invariants
 

@@ -453,4 +453,4 @@ def test_reportgen_default_branding_and_pyproject_version():
 
     repo_root = Path(__file__).resolve().parent.parent
     pyproject_text = (repo_root / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'version = "2.3.1"' in pyproject_text
+    assert 'version = "2.3.2"' in pyproject_text

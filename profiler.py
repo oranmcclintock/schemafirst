@@ -46,27 +46,40 @@ SENSITIVE_QUERY_KEYS = frozenset({
 _CODE_PREFIX_RE = re.compile(r"^([A-Za-z]{2,10}[-_/])[A-Za-z0-9]")
 
 
-def mask_db_url(db_url: str) -> str:
-    """Safely masks passwords and sensitive query parameters in database URLs."""
+SAFE_QUERY_KEYS = frozenset({"sslmode", "application_name", "connect_timeout"})
+
+
+def mask_db_url(db_url: str, redact_target: bool = False) -> str:
+    """
+    Safely masks passwords and non-allowlisted query parameters in database URLs.
+    When redact_target=True, also strips internal hostnames, ports, usernames, and DB names.
+    """
     try:
         url_obj = sa.engine.make_url(db_url)
+        if redact_target:
+            backend = url_obj.get_backend_name()
+            if backend == "sqlite":
+                return "sqlite:///[redacted]"
+            return f"{backend}://[redacted]"
+
         if url_obj.query:
             redacted_query: dict[str, Any] = {}
             for k, v in url_obj.query.items():
-                if k.lower() in SENSITIVE_QUERY_KEYS:
-                    if isinstance(v, (list, tuple)):
-                        redacted_query[k] = ["***" for _ in v]
-                    else:
-                        redacted_query[k] = "***"
-                else:
+                if k.lower() in SAFE_QUERY_KEYS:
                     redacted_query[k] = v
+                elif isinstance(v, (list, tuple)):
+                    redacted_query[k] = ["***" for _ in v]
+                else:
+                    redacted_query[k] = "***"
             url_obj = url_obj.set(query=redacted_query)
         rendered = url_obj.render_as_string(hide_password=True)
         return rendered.replace("%2A%2A%2A", "***")
     except (sa.exc.ArgumentError, ValueError):
+        if redact_target:
+            scheme = db_url.split("://", 1)[0] if "://" in db_url else "db"
+            return f"{scheme}://[redacted]"
         masked = re.sub(r":([^/@:]+)@", ":***@", db_url)
-        keys_pat = "|".join(sorted(SENSITIVE_QUERY_KEYS))
-        masked = re.sub(rf"(?i)([?&](?:{keys_pat})=)[^&]+", r"\1***", masked)
+        masked = re.sub(r"([?&][^=&]+=)[^&]+", lambda m: m.group(0) if m.group(1)[1:-1].lower() in SAFE_QUERY_KEYS else f"{m.group(1)}***", masked)
         return masked
 
 
@@ -114,6 +127,7 @@ def reflect_schema(
             connect_args={
                 "options": (
                     f"-c default_transaction_read_only=on "
+                    f"-c lock_timeout=2000 "
                     f"-c statement_timeout={int(statement_timeout_ms)}"
                 )
             },
@@ -150,30 +164,47 @@ def get_table_row_count(
     table_name: str,
     schema: str | None = None,
 ) -> int:
-    """Calculates row count estimate using pg_class.reltuples on PostgreSQL or COUNT(*) fallback."""
+    """
+    Calculates row count estimate using pg_class.reltuples on PostgreSQL (never
+    falling back to full-table COUNT(*) on Postgres) or COUNT(*) on SQLite.
+    """
     if engine.dialect.name == "postgresql":
         try:
             with engine.connect() as conn:
                 if schema:
                     stmt = sa.text(
-                        "SELECT c.reltuples::bigint "
+                        "SELECT c.reltuples::bigint, c.relkind "
                         "FROM pg_class c "
                         "JOIN pg_namespace n ON n.oid = c.relnamespace "
                         "WHERE n.nspname = :schema AND c.relname = :table"
                     )
-                    est = conn.execute(stmt, {"schema": schema, "table": table_name}).scalar()
+                    row = conn.execute(stmt, {"schema": schema, "table": table_name}).fetchone()
                 else:
                     stmt = sa.text(
-                        "SELECT c.reltuples::bigint "
+                        "SELECT c.reltuples::bigint, c.relkind "
                         "FROM pg_class c "
                         "JOIN pg_namespace n ON n.oid = c.relnamespace "
                         "WHERE n.nspname = current_schema() AND c.relname = :table"
                     )
-                    est = conn.execute(stmt, {"table": table_name}).scalar()
-                if est is not None and int(est) >= 0:
-                    return int(est)
+                    row = conn.execute(stmt, {"table": table_name}).fetchone()
+                if row is not None:
+                    est, relkind = row[0], row[1]
+                    if relkind == "p":
+                        part_stmt = sa.text(
+                            "SELECT COALESCE(SUM(GREATEST(ch.reltuples, 0)), 0)::bigint "
+                            "FROM pg_inherits i "
+                            "JOIN pg_class p ON p.oid = i.inhparent "
+                            "JOIN pg_namespace n ON n.oid = p.relnamespace "
+                            "JOIN pg_class ch ON ch.oid = i.inhrelid "
+                            "WHERE p.relname = :table AND n.nspname = COALESCE(:schema, current_schema())"
+                        )
+                        part_est = conn.execute(part_stmt, {"table": table_name, "schema": schema}).scalar()
+                        return int(part_est or 0)
+                    if est is not None and int(est) >= 0:
+                        return int(est)
+                return -1
         except sa.exc.SQLAlchemyError:
-            pass
+            return -1
 
     table_obj = _get_table_obj(metadata, table_name, schema=schema)
     if table_obj is None:
@@ -195,11 +226,15 @@ def check_dangling_fks(
     rcol: str,
     is_inferred: bool = False,
     schema: str | None = None,
+    child_row_count: int | None = None,
+    parent_row_count: int | None = None,
+    max_scan_rows: int = 500_000,
+    allow_text_cast_fallback: bool = False,
 ) -> dict[str, Any] | None:
     """
     Pushes dangling foreign key verification down to SQL via outer joins,
-    avoiding in-memory loading of unbounded parent primary keys.
-    Returns strictly Zero-PII counts (orphan_row_count and distinct_orphan_keys).
+    gated by max_scan_rows to prevent full-table scan hazards on large prod tables.
+    Returns explicit SKIPPED_LARGE_TABLE / SKIPPED_TIMEOUT states instead of false HEALTHY.
     """
     child_table = _get_table_obj(metadata, child_table_name, schema=schema)
     parent_table = _get_table_obj(metadata, parent_table_name, schema=schema)
@@ -207,6 +242,30 @@ def check_dangling_fks(
         return None
     if ccol not in child_table.c or rcol not in parent_table.c:
         return None
+
+    diag_sql = (
+        f'SELECT c."{ccol}", COUNT(*) '
+        f'FROM "{child_table_name}" c '
+        f'LEFT JOIN "{parent_table_name}" p ON c."{ccol}" = p."{rcol}" '
+        f'WHERE c."{ccol}" IS NOT NULL AND p."{rcol}" IS NULL '
+        f'GROUP BY 1;'
+    )
+
+    if (
+        (child_row_count is not None and (child_row_count > max_scan_rows or child_row_count < 0))
+        or (parent_row_count is not None and (parent_row_count > max_scan_rows or parent_row_count < 0))
+    ):
+        return {
+            "child_table": child_table_name,
+            "child_col": ccol,
+            "parent_table": parent_table_name,
+            "parent_col": rcol,
+            "is_inferred": is_inferred,
+            "status": "SKIPPED_LARGE_TABLE",
+            "orphan_row_count": None,
+            "distinct_orphan_keys": None,
+            "diagnostic_sql": diag_sql,
+        }
 
     c_tbl = child_table.alias("c")
     p_tbl = parent_table.alias("p")
@@ -227,13 +286,36 @@ def check_dangling_fks(
     try:
         orphan_row_count, distinct_orphan_keys = _run_orphan_counts(c_col == p_col)
     except sa.exc.SQLAlchemyError:
-        try:
-            orphan_row_count, distinct_orphan_keys = _run_orphan_counts(
-                sa.cast(c_col, sa.Text) == sa.cast(p_col, sa.Text)
-            )
-            used_text_cast = True
-        except sa.exc.SQLAlchemyError:
-            return None
+        if allow_text_cast_fallback:
+            try:
+                orphan_row_count, distinct_orphan_keys = _run_orphan_counts(
+                    sa.cast(c_col, sa.Text) == sa.cast(p_col, sa.Text)
+                )
+                used_text_cast = True
+            except sa.exc.SQLAlchemyError:
+                return {
+                    "child_table": child_table_name,
+                    "child_col": ccol,
+                    "parent_table": parent_table_name,
+                    "parent_col": rcol,
+                    "is_inferred": is_inferred,
+                    "status": "SKIPPED_TIMEOUT",
+                    "orphan_row_count": None,
+                    "distinct_orphan_keys": None,
+                    "diagnostic_sql": diag_sql,
+                }
+        else:
+            return {
+                "child_table": child_table_name,
+                "child_col": ccol,
+                "parent_table": parent_table_name,
+                "parent_col": rcol,
+                "is_inferred": is_inferred,
+                "status": "SKIPPED_TIMEOUT",
+                "orphan_row_count": None,
+                "distinct_orphan_keys": None,
+                "diagnostic_sql": diag_sql,
+            }
 
     if orphan_row_count == 0:
         return None
@@ -257,6 +339,7 @@ def check_dangling_fks(
         "parent_table": parent_table_name,
         "parent_col": rcol,
         "is_inferred": is_inferred,
+        "status": "ORPHANED_RECORDS_DETECTED",
         "orphan_row_count": orphan_row_count,
         "distinct_orphan_keys": distinct_orphan_keys,
         "diagnostic_sql": diag_sql,
@@ -618,10 +701,14 @@ def profile_column(
         recommended_target_type = top_art["recommended_target_type"]
     else:
         dt_up = declared_type.upper()
-        if "INT" in dt_up:
+        if "TIMESTAMPTZ" in dt_up or "WITH TIME ZONE" in dt_up:
+            recommended_target_type = "TIMESTAMPTZ"
+        elif "INT" in dt_up:
             recommended_target_type = "BIGINT" if is_pk else "INTEGER"
+        elif "VARCHAR" in dt_up or "CHARACTER VARYING" in dt_up:
+            recommended_target_type = declared_type if "(" in declared_type else "VARCHAR(255)"
         elif "CHAR" in dt_up:
-            recommended_target_type = "VARCHAR(255)"
+            recommended_target_type = declared_type if "(" in declared_type else "VARCHAR(255)"
         elif "FLOAT" in dt_up or "DOUBLE" in dt_up or "REAL" in dt_up:
             recommended_target_type = "NUMERIC(18,4)"
         elif "DATE" in dt_up or "TIME" in dt_up:
@@ -687,14 +774,28 @@ def build_dependency_graph(
     return g, load_order, cycles, mermaid_dag
 
 
+def _effort_band(hours: float, p0_count: int) -> str:
+    """Maps remediation scope to a qualitative engineering effort band."""
+    if hours <= 0 and p0_count == 0:
+        return "None (cutover ready)"
+    if hours <= 8 and p0_count <= 1:
+        return "Low (< 1 day)"
+    if hours <= 24:
+        return "Medium (1-3 days)"
+    if hours <= 80:
+        return "High (1-2 weeks)"
+    return "Very High (2+ weeks)"
+
+
 def calculate_readiness_scores(
     tables_profile: dict[str, dict[str, Any]],
     has_fk_cycles: bool,
     rules: dict,
+    sequence_lag_findings: list[dict[str, Any]] | None = None,
 ) -> tuple[int, str, float, dict[str, int]]:
     """
     Computes deterministic readiness score (0-100), readiness grade,
-    remediation hours, and pillar blocker counts without double-counting promoted DMS flaws.
+    remediation hours, and pillar + P0/P1/P2 blocker counts without double-counting promoted DMS flaws.
     """
     weights = rules.get("remediation_hours_weights", {"CRITICAL": 4.0, "HIGH": 2.0, "MEDIUM": 1.0, "WARN": 0.5})
     crit_w = float(weights.get("CRITICAL", 4.0))
@@ -708,10 +809,14 @@ def calculate_readiness_scores(
         "semantic_data_rot": 0,
         "shadow_pii_exposures": 0,
         "custom_rules": 0,
+        "p0_blockers": 0,
+        "p1_high": 0,
+        "p2_cleanup": 0,
     }
 
     total_table_score = 0
     total_remediation_hours = 0.0
+    worst_table_score = 100
 
     for tdata in tables_profile.values():
         # Start table at 100 points
@@ -725,6 +830,12 @@ def calculate_readiness_scores(
             if b.get("column") is not None:
                 promoted_dms_flaws.add((b.get("column"), b.get("blocker_id")))
             sev = str(b.get("severity", "CRITICAL")).upper()
+            if sev == "CRITICAL":
+                blocker_counts["p0_blockers"] += 1
+            elif sev == "HIGH":
+                blocker_counts["p1_high"] += 1
+            else:
+                blocker_counts["p2_cleanup"] += 1
             if sev == "CRITICAL":
                 tscore -= 25
                 total_remediation_hours += crit_w
@@ -779,17 +890,29 @@ def calculate_readiness_scores(
                     total_remediation_hours += float(custom_hours) if custom_hours is not None else warn_w
 
         tdata["table_readiness_score"] = max(0, tscore)
+        worst_table_score = min(worst_table_score, tdata["table_readiness_score"])
         total_table_score += tdata["table_readiness_score"]
+
+    # Sequence lag findings (FB-001) are P0 cutover blockers
+    seq_lags = sequence_lag_findings or []
+    blocker_counts["p0_blockers"] += len(seq_lags)
+    total_remediation_hours += len(seq_lags) * 0.5
 
     num_tables = max(len(tables_profile), 1)
     avg_score = round(total_table_score / num_tables)
     if has_fk_cycles:
         avg_score = max(0, avg_score - 15)
+    if seq_lags:
+        avg_score = max(0, avg_score - min(30, len(seq_lags) * 10))
+
+    # Worst-table / P0 cap: clean lookup tables must not dilute P0 cutover blockers into Low Risk
+    if blocker_counts["p0_blockers"] > 0 or worst_table_score < 40:
+        avg_score = min(avg_score, 79)
 
     overall_score = max(0, min(100, avg_score))
 
     # Determine grade
-    if overall_score >= 85:
+    if overall_score >= 85 and blocker_counts["p0_blockers"] == 0:
         grade = "Low Risk"
     elif overall_score >= 60:
         grade = "Moderate Risk"
@@ -866,77 +989,80 @@ def check_sequence_lag(
 ) -> list[dict[str, Any]]:
     """
     FB-001: Read-only sequence-lag check on PostgreSQL.
-    Compares pg_sequences.last_value against MAX(col) for owned serial/identity sequences
-    and emits exact setval(...) reset SQL when last_value < MAX(col).
+    Uses a single pg_depend/pg_class/pg_attribute catalog query (avoiding N+1 round-trips)
+    and isolates per-table MAX(col) queries so one timeout never discards other findings.
     """
     if engine.dialect.name != "postgresql":
         return []
 
     findings: list[dict[str, Any]] = []
+    table_set = set(table_names)
     try:
         with engine.connect() as conn:
             active_schema = schema or conn.execute(sa.text("SELECT current_schema()")).scalar() or "public"
-            seq_rows = conn.execute(
+            owned_rows = conn.execute(
                 sa.text(
-                    "SELECT schemaname, sequencename, last_value "
-                    "FROM pg_sequences WHERE schemaname = :schema"
+                    "SELECT tbl.relname AS table_name, "
+                    "       att.attname AS col_name, "
+                    "       seq_ns.nspname AS seq_schema, "
+                    "       seq.relname AS seq_name, "
+                    "       ps.last_value "
+                    "FROM pg_depend d "
+                    "JOIN pg_class seq ON seq.oid = d.objid AND seq.relkind = 'S' "
+                    "JOIN pg_namespace seq_ns ON seq_ns.oid = seq.relnamespace "
+                    "JOIN pg_class tbl ON tbl.oid = d.refobjid "
+                    "JOIN pg_namespace tbl_ns ON tbl_ns.oid = tbl.relnamespace "
+                    "JOIN pg_attribute att ON att.attrelid = tbl.oid AND att.attnum = d.refobjsubid "
+                    "JOIN pg_sequences ps ON ps.schemaname = seq_ns.nspname AND ps.sequencename = seq.relname "
+                    "WHERE d.deptype IN ('a', 'i') "
+                    "  AND tbl_ns.nspname = :schema"
                 ),
                 {"schema": active_schema},
             ).fetchall()
-            seq_last_val = {f"{r[0]}.{r[1]}": r[2] for r in seq_rows}
-
-            for t in table_names:
-                for col_info in columns_meta_by_table.get(t, []):
-                    cname = col_info["name"]
-                    # Ask PG if this column owns a serial/identity sequence
-                    qualified_tbl = f'"{active_schema}"."{t}"'
-                    seq_name = conn.execute(
-                        sa.text("SELECT pg_get_serial_sequence(:tbl, :col)"),
-                        {"tbl": qualified_tbl, "col": cname},
-                    ).scalar()
-                    if not seq_name:
-                        continue
-
-                    # Normalize seq_name (may be unquoted 'schema.seq' or quoted)
-                    norm_seq = seq_name.replace('"', "")
-                    if "." not in norm_seq:
-                        norm_seq = f"{active_schema}.{norm_seq}"
-                    if norm_seq not in seq_last_val:
-                        continue
-
-                    last_val = seq_last_val[norm_seq]
-                    esc_schema = active_schema.replace('"', '""')
-                    esc_tbl = t.replace('"', '""')
-                    esc_col = cname.replace('"', '""')
-                    max_val = conn.exec_driver_sql(
-                        f'SELECT COALESCE(MAX("{esc_col}"), 0) FROM "{esc_schema}"."{esc_tbl}"'
-                    ).scalar()
-                    if max_val is None:
-                        max_val = 0
-
-                    eff_last = 0 if last_val is None else int(last_val)
-                    if eff_last < int(max_val):
-                        reset_seq_ref = seq_name if "." in seq_name else f'"{esc_schema}".{seq_name}'
-                        reset_sql = (
-                            f"SELECT setval('{reset_seq_ref}', "
-                            f'COALESCE((SELECT MAX("{esc_col}") FROM "{esc_schema}"."{esc_tbl}"), 1), true);'
-                        )
-                        findings.append({
-                            "table": t,
-                            "column": cname,
-                            "sequence": norm_seq,
-                            "last_value": last_val,
-                            "max_column_value": int(max_val),
-                            "lag": int(max_val) - eff_last,
-                            "reset_sql": reset_sql,
-                            "severity": "HIGH",
-                            "evidence": (
-                                f"Sequence {norm_seq} last_value ({eff_last}) < MAX({t}.{cname}) ({int(max_val)}): "
-                                "next INSERT after COPY/DMS load will fail with duplicate key error."
-                            ),
-                        })
     except (sa.exc.SQLAlchemyError, ValueError, TypeError):
         return []
+
+    for row in owned_rows:
+        t, cname, seq_schema, seq_name, last_val = row[0], row[1], row[2], row[3], row[4]
+        if t not in table_set:
+            continue
+        esc_schema = active_schema.replace('"', '""')
+        esc_tbl = t.replace('"', '""')
+        esc_col = cname.replace('"', '""')
+        esc_seq_schema = seq_schema.replace('"', '""')
+        esc_seq_name = seq_name.replace('"', '""')
+        norm_seq = f"{seq_schema}.{seq_name}"
+        try:
+            with engine.connect() as conn:
+                max_val = conn.exec_driver_sql(
+                    f'SELECT COALESCE(MAX("{esc_col}"), 0) FROM "{esc_schema}"."{esc_tbl}"'
+                ).scalar()
+        except (sa.exc.SQLAlchemyError, ValueError, TypeError):
+            continue
+
+        if max_val is None:
+            max_val = 0
+        eff_last = 0 if last_val is None else int(last_val)
+        if eff_last < int(max_val):
+            reset_seq_ref = f'"{esc_seq_schema}"."{esc_seq_name}"'
+            reset_sql = (
+                f"SELECT setval('{reset_seq_ref}', "
+                f'COALESCE((SELECT MAX("{esc_col}") FROM "{esc_schema}"."{esc_tbl}"), 1), true);'
+            )
+            findings.append({
+                "table": t,
+                "column": cname,
+                "sequence": norm_seq,
+                "last_value": last_val,
+                "max_column_value": int(max_val),
+                "lag": int(max_val) - eff_last,
+                "reset_sql": reset_sql,
+                "severity": "HIGH",
+                "evidence": (
+                    f"Sequence {norm_seq} last_value ({eff_last}) < MAX({t}.{cname}) ({int(max_val)}): "
+                    "next INSERT after COPY/DMS load will fail with duplicate key error."
+                ),
+            })
 
     return findings
 
@@ -947,6 +1073,8 @@ def run_profile(
     rules_path: str | None = None,
     schema: str | None = None,
     statement_timeout_ms: int = 30000,
+    label: str | None = None,
+    max_scan_rows: int = 500_000,
 ) -> dict:
     """
     Executes the full read-only profiling scan against db_url and outputs profile.json.
@@ -961,10 +1089,27 @@ def run_profile(
     )
     try:
         dialect_name = engine.dialect.name
-        redacted_url = mask_db_url(db_url)
+        redacted_url = label or mask_db_url(db_url, redact_target=True)
         version_info = get_server_version_info(engine)
 
         table_names = inspector.get_table_names(schema=schema)
+        if dialect_name == "postgresql" and table_names:
+            try:
+                with engine.connect() as conn:
+                    part_rows = conn.execute(
+                        sa.text(
+                            "SELECT c.relname FROM pg_class c "
+                            "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                            "WHERE c.relispartition = true "
+                            "  AND n.nspname = COALESCE(:schema, current_schema())"
+                        ),
+                        {"schema": schema},
+                    ).fetchall()
+                    child_parts = {r[0] for r in part_rows}
+                    if child_parts:
+                        table_names = [t for t in table_names if t not in child_parts]
+            except sa.exc.SQLAlchemyError:
+                pass
 
         # Pre-collect declared PKs and FKs
         pk_by_table: dict[str, list[str]] = {}
@@ -1186,19 +1331,20 @@ def run_profile(
                 "columns": col_profiles,
             }
 
-        # Calculate overall scores and remediation efforts
-        overall_score, readiness_grade, est_hours, blocker_counts = calculate_readiness_scores(
-            tables_profile, bool(cycles), rules
-        )
-
-        # FB-001: Read-only sequence lag check (PostgreSQL)
+        # FB-001: Read-only sequence lag check (PostgreSQL) — run BEFORE scoring
         sequence_lag_findings = check_sequence_lag(
             engine, table_names, columns_meta_by_table, schema=schema
         )
 
+        # Calculate overall scores and remediation efforts
+        overall_score, readiness_grade, est_hours, blocker_counts = calculate_readiness_scores(
+            tables_profile, bool(cycles), rules, sequence_lag_findings=sequence_lag_findings
+        )
+        effort_band = _effort_band(est_hours, blocker_counts.get("p0_blockers", 0))
+
         profile_data = {
             "metadata": {
-                "schemafirst_version": "2.3.1",
+                "schemafirst_version": "2.3.2",
                 "generated_at": datetime.now(timezone.utc).isoformat(),
                 "source_redacted_url": redacted_url,
                 "dialect": dialect_name,
@@ -1215,6 +1361,7 @@ def run_profile(
                 "total_tables": len(table_names),
                 "total_columns": total_cols,
                 "estimated_remediation_hours": est_hours,
+                "effort_band": effort_band,
                 "blocker_counts": blocker_counts,
                 "sequence_lag_count": len(sequence_lag_findings),
             },
