@@ -35,10 +35,14 @@ Live CI-generated reports: [https://oranmcclintock.github.io/schemafirst/](https
 
 ### Upgrading off PostgreSQL 14 before Extended Support surcharges? (Azure Feb 1 / AWS Mar 1)
 
-The CLI above is MIT-licensed and free forever. If you want an engineering sign-off before cutover, I offer a **48-hour Async PG 14 to 16/17 Cutover Kit** (fixed fee: **£750 / $950** for the first 2 teams, £1,750 / $2,200 standard, card or invoice):
-- **What the CLI does not give you:** A human-authored Cutover & Rollback Runbook covering `glibc` collation drift, lock-safe DDL sequencing, extension and PL/pgSQL breaking changes, and zero-downtime upgrade steps tailored to your schema.
-- **Guarantee:** If the audit finds no actionable cutover blockers, you pay £0.
-- **Start in 2 minutes (no raw data):** Email your `profile.json` summary (or `pg_dump --schema-only`) to `oranmcclintock10@gmail.com` for a free 10-minute async teardown first.
+`schemafirst` is MIT-licensed and free. It automates structural pre-flight checks before a PostgreSQL 14 to 16/17/18 upgrade or migration, while keeping scope transparent:
+
+| Scope | Status |
+| :--- | :--- |
+| Missing PKs, LOB/encoding corruption, shadow FKs, orphan counts, sequence lag (`setval()`), PG 14 Extended Support alert, dbt staging + diagnostic SQL | **Automated in v2.3.2** |
+| `glibc` collation drift (`datcollversion`), `pg_extension` compatibility, `wal_level`/`relreplident`, `UNLOGGED` tables, `INT4` sequence saturation | **Planned (v2.4)** |
+
+Questions, bug reports, or feedback on a dev/staging run: open a [GitHub Issue](https://github.com/oranmcclintock/schemafirst/issues) or email `oranmcclintock10@gmail.com`.
 
 ## Core invariants
 
