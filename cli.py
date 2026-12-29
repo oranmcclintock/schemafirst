@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
+import sys
 
 import codegen
 import profiler
@@ -29,7 +31,12 @@ def print_cli_summary(profile: dict, html_report_path: str, dbt_dir: str):
     print(f" Source Target:        {meta.get('source_redacted_url')}")
     print(f" Overall Readiness:    {exec_sum.get('overall_readiness_score')}/100")
     print(f" Readiness Grade:      {exec_sum.get('readiness_grade')}")
-    print(f" Remediation Effort:   {exec_sum.get('estimated_remediation_hours')} hours")
+    effort_band = exec_sum.get("effort_band") or f"{exec_sum.get('estimated_remediation_hours')} hours"
+    print(f" Remediation Effort:   {effort_band}")
+    print(
+        f" Severity Breakdown:   P0={b_counts.get('p0_blockers', 0)}  "
+        f"P1={b_counts.get('p1_high', 0)}  P2={b_counts.get('p2_cleanup', 0)}"
+    )
     print("-" * 76)
     print(" Findings by Category:")
     print(f"   [1] Replication & Encoding:     {b_counts.get('dms_replication_blockers', 0)}")
@@ -50,7 +57,31 @@ def cmd_seed_demo(args):
     print(f"Successfully generated corrupted UK council test database: {out}")
 
 
+def _scrub_secret_text(text: str, raw_db_url: str) -> str:
+    """Scrubs raw db_url and inline password substrings from error messages."""
+    scrubbed = text.replace(raw_db_url, profiler.mask_db_url(raw_db_url, redact_target=True))
+    m = re.search(r"://[^/@:]+:([^/@]+)@", raw_db_url)
+    if m and m.group(1):
+        scrubbed = scrubbed.replace(m.group(1), "***")
+    return scrubbed
+
+
 def cmd_audit(args):
+    db_url = args.db or os.environ.get("SCHEMAFIRST_DB_URL") or os.environ.get("DATABASE_URL")
+    if not db_url:
+        print(
+            "Error: Database URL required via --db, SCHEMAFIRST_DB_URL, or DATABASE_URL.",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+
+    if args.db and re.search(r"://[^/@:]+:[^/@]+@", args.db):
+        print(
+            "[!] Warning: Password passed via --db CLI flag (visible in process table). "
+            "Prefer SCHEMAFIRST_DB_URL or DATABASE_URL environment variable.",
+            file=sys.stderr,
+        )
+
     branding = reportgen.resolve_branding(
         brand_config_path=args.brand_config,
         brand_name=args.brand_name,
@@ -66,14 +97,22 @@ def cmd_audit(args):
     html_report_path = os.path.join(out_dir, "migration_readiness_report.html")
     dbt_dir = os.path.join(out_dir, "generated_dbt")
 
-    print(f"[*] Profiling legacy database: {profiler.mask_db_url(args.db)}...")
-    profile = profiler.run_profile(
-        db_url=args.db,
-        out_path=profile_json_path,
-        rules_path=args.rules,
-        schema=args.schema,
-        statement_timeout_ms=args.statement_timeout,
-    )
+    display_target = args.label or profiler.mask_db_url(db_url, redact_target=True)
+    print(f"[*] Profiling legacy database: {display_target}...")
+    try:
+        profile = profiler.run_profile(
+            db_url=db_url,
+            out_path=profile_json_path,
+            rules_path=args.rules,
+            schema=args.schema,
+            statement_timeout_ms=args.statement_timeout,
+            label=args.label,
+            max_scan_rows=args.max_scan_rows,
+        )
+    except Exception as exc:  # noqa: BLE001
+        safe_msg = _scrub_secret_text(str(exc), db_url)
+        print(f"Error: Audit failed ({type(exc).__name__}): {safe_msg}", file=sys.stderr)
+        raise SystemExit(1) from None
 
     print("[*] Compiling dbt staging package and diagnostic packs...")
     codegen.compile_dbt_package(profile_path=profile_json_path, out_dir=dbt_dir)
@@ -108,7 +147,9 @@ def main():
 
     # audit subcommand
     p_audit = subparsers.add_parser("audit", help="Run full discovery, dbt compiler, and HTML dossier pipeline")
-    p_audit.add_argument("--db", required=True, help="Database connection URL (e.g., sqlite:///db.db or postgresql://...)")
+    p_audit.add_argument("--db", default=None, help="Database connection URL (or set SCHEMAFIRST_DB_URL / DATABASE_URL)")
+    p_audit.add_argument("--label", default=None, help="Optional safe display label for HTML title and profile.json")
+    p_audit.add_argument("--max-scan-rows", type=int, default=500_000, help="Skip full-table FK orphan joins above this row estimate (default: 500000)")
     p_audit.add_argument("--out-dir", default="./audit_output", help="Output directory for generated dossier and dbt package")
     p_audit.add_argument("--rules", default=None, help="Path to custom rules.yaml file")
     p_audit.add_argument("--schema", default=None, help="Optional database schema name to profile")
