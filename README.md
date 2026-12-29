@@ -4,7 +4,7 @@
 
 **Find every missing primary key, circular foreign key, lagged sequence, encoding bug, and unmasked PII column before a PostgreSQL or SQLite migration breaks cutover.**
 
-`schemafirst` (v2.3.2) runs strictly read-only (`default_transaction_read_only=on`, `lock_timeout=2000`, `statement_timeout`, SQLite `?mode=ro`) with zero outbound network calls and zero raw cell values written to disk. Verified weekly in CI across **PostgreSQL 14, 16, 17, and 18** on 18 schemas (Canvas LMS, Odoo ERP, Noalyss ERP, Pagila, Northwind, Chinook, 5 weekly randomized schemas, and 7 legacy fixtures): **72/72 audits, 4,400+ live SQL queries, 0 runtime errors**.
+`schemafirst` (v2.3.3) runs strictly read-only (`default_transaction_read_only=on`, `lock_timeout=2000`, `statement_timeout`, SQLite `?mode=ro`) with zero outbound network calls and zero raw cell values written to disk. Verified weekly in CI across **PostgreSQL 14, 16, 17, and 18** on 18 schemas (Canvas LMS, Odoo ERP, Noalyss ERP, Pagila, Northwind, Chinook, 5 weekly randomized schemas, and 7 legacy fixtures): **72/72 audits, 4,400+ live SQL queries, 0 runtime errors**.
 
 ```text
 PostgreSQL 14-18 / SQLite (default_transaction_read_only=on, statement_timeout)
@@ -39,8 +39,7 @@ Live CI-generated reports: [https://oranmcclintock.github.io/schemafirst/](https
 
 | Scope | Status |
 | :--- | :--- |
-| Missing PKs, LOB/encoding corruption, shadow FKs, orphan counts, sequence lag (`setval()`), PG 14 Extended Support alert, dbt staging + diagnostic SQL | **Automated in v2.3.2** |
-| `glibc` collation drift (`datcollversion`), `pg_extension` compatibility, `wal_level`/`relreplident`, `UNLOGGED` tables, `INT4` sequence saturation | **Planned (v2.4)** |
+| Missing PKs, LOB/encoding corruption, shadow FKs, orphan counts, sequence lag (`setval()`), PG 14 Extended Support alert, `datcollversion` collation drift, `pg_extension` inventory, `wal_level`/`relreplident`, `UNLOGGED` tables, `INT4` sequence saturation, dbt staging + diagnostic SQL | **Automated in v2.3.3** |
 
 Questions, bug reports, or feedback on a dev/staging run: open a [GitHub Issue](https://github.com/oranmcclintock/schemafirst/issues) or email `oranmcclintock10@gmail.com`.
 
@@ -95,21 +94,21 @@ schemafirst audit \
 
 Generated PostgreSQL diagnostic queries use POSIX word boundaries (`\y`) for regex rules and read-only `SELECT` statements.
 
-## Branding and custom rules
+## Customizing HTML report headers and rules
 
-You can white-label the HTML dossier and adjust detection rules without touching Python.
+You can customize the HTML report header and adjust detection rules without touching Python.
 
-### White-label dossier branding
+### Customizing HTML report headers
 
-Pass branding flags directly to `schemafirst audit`:
+Pass header flags directly to `schemafirst audit`:
 
 ```bash
 schemafirst audit \
   --db sqlite:///demo_legacy_council.db \
   --out-dir ./audit_out \
-  --brand-name "Northwind Data Advisory" \
+  --brand-name "Platform Engineering" \
   --brand-color "#1E40AF" \
-  --brand-footer "Prepared for Client Discovery"
+  --brand-footer "Internal Pre-Upgrade Audit"
 ```
 
 Or load defaults from a YAML or JSON config file via `--brand-config`:
@@ -141,20 +140,20 @@ See [rules.yaml](rules.yaml) for the default configuration format.
 Build the container image with PostgreSQL support included:
 
 ```bash
-docker build -t schemafirst:2.3.1 .
+docker build -t schemafirst:2.3.3 .
 ```
 
 Run an audit against a local SQLite file:
 
 ```bash
-docker run --rm -v "$(pwd):/work" -w /work schemafirst:2.3.1 \
+docker run --rm -v "$(pwd):/work" -w /work schemafirst:2.3.3 \
   audit --db sqlite:///demo_legacy_council.db --out-dir /work/audit_out
 ```
 
 Run an audit against a PostgreSQL server:
 
 ```bash
-docker run --rm -v "$(pwd)/audit_out:/out" schemafirst:2.3.1 \
+docker run --rm -v "$(pwd)/audit_out:/out" schemafirst:2.3.3 \
   audit --db "postgresql+psycopg://readonly_user:password@host.docker.internal:5432/legacy_db" --out-dir /out
 ```
 

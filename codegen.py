@@ -114,7 +114,6 @@ def _compile_column_sql_sqlite(
     flaw_ids = {f["flaw_id"] for f in flaws}
     ordered_flaw_names = [f["flaw_id"] for f in flaws]
     expr = quoted_col
-    coerced_to_numeric = False
 
     # STAGE 1: TEXT -> TEXT Sanitizers (SQLite-safe)
     if "postgres_null_byte_poison" in flaw_ids:
@@ -146,12 +145,10 @@ def _compile_column_sql_sqlite(
             f"THEN '[REDACTED_NINO]' ELSE {expr} END"
         )
 
+    nhs_review_note = False
     if "shadow_nhs_number" in flaw_ids:
-        expr = (
-            f"CASE WHEN {expr} GLOB '*[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*' "
-            f"OR {expr} GLOB '*[0-9][0-9][0-9] [0-9][0-9][0-9] [0-9][0-9][0-9][0-9]*' "
-            f"THEN '[REDACTED_NHS]' ELSE {expr} END"
-        )
+        # Do not regex-wipe arbitrary 10-digit numbers without Modulus-11 validation.
+        nhs_review_note = True
 
     # STAGE 2: Terminal Type Coercion
     if "mixed_date_locales" in flaw_ids or "impossible_or_sentinel_date" in flaw_ids:
@@ -171,12 +168,12 @@ def _compile_column_sql_sqlite(
             f"CASE "
             f"WHEN {expr} IN ({sentinel_sql}) THEN NULL "
             f"WHEN {expr} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' THEN "
-            f"CASE WHEN {iso_valid} THEN {expr} ELSE NULL END "
+            f"CASE WHEN {iso_valid} THEN {expr} ELSE {expr} END "
             f"WHEN {expr} GLOB '[0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9]' THEN "
-            f"CASE WHEN {uk_valid} THEN SUBSTR({expr}, 7, 4) || '-' || SUBSTR({expr}, 4, 2) || '-' || SUBSTR({expr}, 1, 2) ELSE NULL END "
-            f"ELSE NULL END"
+            f"CASE WHEN {uk_valid} THEN SUBSTR({expr}, 7, 4) || '-' || SUBSTR({expr}, 4, 2) || '-' || SUBSTR({expr}, 1, 2) ELSE {expr} END "
+            f"ELSE {expr} END"
         )
-        recommended_type = "DATE"
+        recommended_type = "TEXT"
 
     elif "text_currency" in flaw_ids or "non_numeric_in_numeric_col" in flaw_ids:
         cleaned = (
@@ -189,25 +186,19 @@ def _compile_column_sql_sqlite(
             f"THEN CAST({cleaned} AS NUMERIC) ELSE NULL END"
         )
         recommended_type = "NUMERIC(18,2)"
-        coerced_to_numeric = True
 
     elif "legacy_proprietary_datatype" in flaw_ids:
         expr = f"CAST({expr} AS NUMERIC)"
         recommended_type = "NUMERIC(18,4)"
-        coerced_to_numeric = True
 
-    # STAGE 3: Post-Coercion Domain Range Guards
+    # STAGE 3: Post-Coercion Domain Range Guards (non-destructive; companion *_is_negative flag emitted)
+    notes = []
+    if nhs_review_note:
+        notes.append("NHS number flagged: verify Modulus-11 before redacting")
     if "negative_unsigned_field" in flaw_ids:
-        if _is_text_type(declared_type) and not coerced_to_numeric:
-            expr = (
-                f"CASE WHEN {expr} != '' AND {expr} NOT GLOB '*[^0-9.-]*' "
-                f"AND {expr} NOT IN ('-', '.', '-.') AND CAST({expr} AS NUMERIC) < 0 "
-                f"THEN NULL ELSE {expr} END"
-            )
-        else:
-            expr = f"CASE WHEN {expr} < 0 THEN NULL ELSE {expr} END"
-
-    comment = f"Sanitized: {', '.join(ordered_flaw_names)} -> {recommended_type}"
+        notes.append("negative values preserved, inspect companion _is_negative flag")
+    suffix = f" ({', '.join(notes)})" if notes else ""
+    comment = f"Sanitized: {', '.join(ordered_flaw_names)} -> {recommended_type}{suffix}"
     return expr, recommended_type, comment
 
 
@@ -241,7 +232,6 @@ def compile_column_sql(
     is_non_text = not _is_text_type(declared_type)
     expr = quoted_col
     cast_to_text = False
-    coerced_to_numeric = False
 
     def _ensure_text(current_expr: str) -> str:
         nonlocal cast_to_text
@@ -283,14 +273,15 @@ def compile_column_sql(
             f"'[REDACTED_NINO]', 'g')"
         )
 
+    nhs_review_note = False
     if "shadow_nhs_number" in flaw_ids:
-        expr = _ensure_text(expr)
-        expr = f"REGEXP_REPLACE({expr}, '\\y\\d{{3}}\\s?\\d{{3}}\\s?\\d{{4}}\\y', '[REDACTED_NHS]', 'g')"
+        # Do not regex-wipe arbitrary 10-digit numbers without Modulus-11 validation.
+        nhs_review_note = True
 
     # ------------------------------------------------------------------
     # STAGE 2: Terminal Type Coercion (TEXT -> DATE or TEXT -> NUMERIC)
     # ------------------------------------------------------------------
-    # 2A: Date Coercion (Merged if both sentinel and mixed locales fire)
+    # 2A: Date Normalization (non-destructive: preserves unparsed/US dates as TEXT)
     if "mixed_date_locales" in flaw_ids or "impossible_or_sentinel_date" in flaw_ids:
         expr = _ensure_text(expr)
         sentinels = _resolve_sentinels(flaws, null_date_sentinels)
@@ -309,12 +300,12 @@ def compile_column_sql(
             f"CASE "
             f"WHEN {expr} IN ({sentinel_sql}) THEN NULL "
             f"WHEN {expr} ~ '^\\d{{4}}-\\d{{2}}-\\d{{2}}$' THEN "
-            f"CASE WHEN {iso_valid} THEN CAST({expr} AS DATE) ELSE NULL END "
+            f"CASE WHEN {iso_valid} THEN {expr} ELSE {expr} END "
             f"WHEN {expr} ~ '^\\d{{2}}/\\d{{2}}/\\d{{4}}$' THEN "
-            f"CASE WHEN {uk_valid} THEN TO_DATE({expr}, 'DD/MM/YYYY') ELSE NULL END "
-            f"ELSE NULL END"
+            f"CASE WHEN {uk_valid} THEN TO_CHAR(TO_DATE({expr}, 'DD/MM/YYYY'), 'YYYY-MM-DD') ELSE {expr} END "
+            f"ELSE {expr} END"
         )
-        recommended_type = "DATE"
+        recommended_type = "TEXT"
 
     # 2B: Numeric / Currency Coercion (Single unified cast even if both fire)
     elif "text_currency" in flaw_ids or "non_numeric_in_numeric_col" in flaw_ids:
@@ -328,7 +319,6 @@ def compile_column_sql(
                 f"THEN CAST({cleaned} AS NUMERIC(18,2)) ELSE NULL END"
             )
         recommended_type = "NUMERIC(18,2)"
-        coerced_to_numeric = True
 
     elif "legacy_proprietary_datatype" in flaw_ids:
         if is_money and not cast_to_text:
@@ -337,25 +327,18 @@ def compile_column_sql(
         else:
             expr = f"CAST({expr} AS NUMERIC(18,4))"
             recommended_type = "NUMERIC(18,4)"
-        coerced_to_numeric = True
 
     # ------------------------------------------------------------------
-    # STAGE 3: Post-Coercion Domain Range Guards
+    # STAGE 3: Post-Coercion Domain Range Guards (non-destructive; companion flag emitted)
     # ------------------------------------------------------------------
-    if "negative_unsigned_field" in flaw_ids:
-        if _is_text_type(declared_type) and not coerced_to_numeric:
-            expr = (
-                f"CASE WHEN {expr} ~ '^-?[0-9]+(\\.[0-9]+)?$' "
-                f"THEN CASE WHEN CAST({expr} AS NUMERIC) < 0 THEN NULL ELSE {expr} END "
-                f"ELSE {expr} END"
-            )
-        else:
-            expr = f"CASE WHEN {expr} < 0 THEN NULL ELSE {expr} END"
-
     notes = []
     if "postgres_null_byte_poison" in flaw_ids:
         notes.append("null-byte pass-through: strip 0x00 upstream before COPY")
-    suffix = f" ({'; '.join(notes)})" if notes else ""
+    if nhs_review_note:
+        notes.append("NHS number flagged: verify Modulus-11 before redacting")
+    if "negative_unsigned_field" in flaw_ids:
+        notes.append("negative values preserved, inspect companion _is_negative flag")
+    suffix = f" ({', '.join(notes)})" if notes else ""
     comment = f"Sanitized: {', '.join(ordered_flaw_names)} -> {recommended_type}{suffix}"
     return expr, recommended_type, comment
 
@@ -371,6 +354,7 @@ def generate_dbt_staging_sql(
     sig = flaw_signature(table_profile)
 
     columns = []
+    is_sqlite = (dialect or "postgresql").lower() == "sqlite"
     for col_name, col_meta in table_profile.get("columns", {}).items():
         sql_expr, _recommended_type, comment = compile_column_sql(
             col_name, col_meta, dialect=dialect
@@ -381,6 +365,53 @@ def generate_dbt_staging_sql(
             "sql_expression": sql_expr,
             "comment": comment,
         })
+
+        flaw_ids = {f.get("flaw_id") for f in col_meta.get("flaws", [])}
+        declared_type = str(col_meta.get("declared_type", "")).upper()
+        quoted_col = f'"{col_name}"'
+
+        if "mixed_date_locales" in flaw_ids or "impossible_or_sentinel_date" in flaw_ids:
+            if is_sqlite:
+                flag_expr = (
+                    f"CASE WHEN {quoted_col} IS NULL THEN 'NULL' "
+                    f"WHEN {quoted_col} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' THEN 'ISO' "
+                    f"WHEN {quoted_col} GLOB '[0-9][0-9]/[0-9][0-9]/[0-9][0-9][0-9][0-9]' THEN 'UK_DMY' "
+                    f"ELSE 'UNPARSED_RAW' END"
+                )
+            else:
+                flag_expr = (
+                    f"CASE WHEN {quoted_col} IS NULL THEN 'NULL' "
+                    f"WHEN CAST({quoted_col} AS TEXT) ~ '^\\d{{4}}-\\d{{2}}-\\d{{2}}$' THEN 'ISO' "
+                    f"WHEN CAST({quoted_col} AS TEXT) ~ '^\\d{{2}}/\\d{{2}}/\\d{{4}}$' THEN 'UK_DMY' "
+                    f"ELSE 'UNPARSED_RAW' END"
+                )
+            columns.append({
+                "name": f"{col_name}_parse_flag",
+                "sql_expression": flag_expr,
+                "comment": f"Audit flag for {col_name} date parsing (non-destructive)",
+            })
+
+        if "negative_unsigned_field" in flaw_ids:
+            if _is_text_type(declared_type):
+                if is_sqlite:
+                    neg_expr = (
+                        f"CASE WHEN {quoted_col} != '' AND {quoted_col} NOT GLOB '*[^0-9.-]*' "
+                        f"AND {quoted_col} NOT IN ('-', '.', '-.') AND CAST({quoted_col} AS NUMERIC) < 0 "
+                        f"THEN TRUE ELSE FALSE END"
+                    )
+                else:
+                    neg_expr = (
+                        f"CASE WHEN CAST({quoted_col} AS TEXT) ~ '^-?[0-9]+(\\.[0-9]+)?$' "
+                        f"AND CAST(CAST({quoted_col} AS TEXT) AS NUMERIC) < 0 "
+                        f"THEN TRUE ELSE FALSE END"
+                    )
+            else:
+                neg_expr = f"CASE WHEN {quoted_col} < 0 THEN TRUE ELSE FALSE END"
+            columns.append({
+                "name": f"{col_name}_is_negative",
+                "sql_expression": neg_expr,
+                "comment": f"Audit flag for negative values in {col_name} (non-destructive)",
+            })
 
     return template.render(
         table=table_name,

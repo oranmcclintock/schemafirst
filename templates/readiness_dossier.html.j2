@@ -215,6 +215,71 @@
       <div class="empty-state">No replication or encoding blockers found.</div>
       {% endif %}
 
+      {% if pg_upgrade_checks and pg_upgrade_checks.applicable %}
+      <h3>PostgreSQL catalog upgrade checks (zero table scans)</h3>
+      <div class="table-wrap" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Check</th>
+              <th scope="col">Status / Findings</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>datcollversion</code> (glibc collation)</td>
+              <td>
+                {% if pg_upgrade_checks.collation_drift %}
+                  <code>{{ pg_upgrade_checks.collation_drift.status }}</code>
+                  {% if pg_upgrade_checks.collation_drift.datcollate %} ({{ pg_upgrade_checks.collation_drift.datcollate }}){% endif %}
+                {% else %}
+                  <code>UNAVAILABLE</code>
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td><code>pg_extension</code> inventory</td>
+              <td>
+                {% if pg_upgrade_checks.extensions %}
+                  {% for ext in pg_upgrade_checks.extensions %}<code>{{ ext.name }} {{ ext.version }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+                {% else %}
+                  None beyond <code>plpgsql</code>
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td>Logical replication (<code>wal_level</code> &amp; <code>relreplident</code>)</td>
+              <td>
+                <code>wal_level={{ pg_upgrade_checks.logical_replication.wal_level or 'unknown' }}</code>;
+                {{ pg_upgrade_checks.logical_replication.tables_missing_pk_default_replica_identity | length }} table(s) missing PK with default replica identity
+              </td>
+            </tr>
+            <tr>
+              <td><code>UNLOGGED</code> tables</td>
+              <td>
+                {% if pg_upgrade_checks.unlogged_tables %}
+                  {{ pg_upgrade_checks.unlogged_tables | length }} found:
+                  {% for ut in pg_upgrade_checks.unlogged_tables[:10] %}<code>{{ ut }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+                {% else %}
+                  0
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td><code>INT4</code> sequence saturation (&gt;70%)</td>
+              <td>
+                {% if pg_upgrade_checks.int4_sequence_saturation %}
+                  {% for s in pg_upgrade_checks.int4_sequence_saturation %}<code>{{ s.sequence }}</code> ({{ s.pct_used }}%){% if not loop.last %}, {% endif %}{% endfor %}
+                {% else %}
+                  0
+                {% endif %}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+
       <!-- 2. Unmasked Personal Data -->
       {% set pii_findings = [] %}
       {% for tname, tmeta in tables.items() %}

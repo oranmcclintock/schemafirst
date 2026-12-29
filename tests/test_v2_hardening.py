@@ -214,7 +214,7 @@ def test_stored_xss_escaping_and_unescaped_sql_end_to_end(tmp_path: Path, monkey
     # Generated dbt staging SQL must NOT be HTML-escaped (SQLite dialect uses CHAR(0))
     stg_sql = (out_dir / "generated_dbt" / "models" / "staging" / f"stg_{table_xss}.sql").read_text(encoding="utf-8")
     assert "CHAR(0), ''" in stg_sql
-    assert "< 0 THEN NULL" in stg_sql
+    assert "< 0 THEN TRUE ELSE FALSE END" in stg_sql
     assert "&lt;" not in stg_sql
     assert "&gt;" not in stg_sql
     assert "&#39;" not in stg_sql

@@ -29,20 +29,6 @@ from sqlalchemy import func, inspect, select
 
 import flaw_catalog as fc
 
-SENSITIVE_QUERY_KEYS = frozenset({
-    "password",
-    "sslpassword",
-    "passfile",
-    "token",
-    "apikey",
-    "api_key",
-    "secret",
-    "access_token",
-    "auth",
-    "pwd",
-    "key",
-})
-
 _CODE_PREFIX_RE = re.compile(r"^([A-Za-z]{2,10}[-_/])[A-Za-z0-9]")
 
 
@@ -377,6 +363,8 @@ def infer_foreign_keys(
     rules: dict,
     inspector: Any = None,
     schema: str | None = None,
+    row_counts_by_table: dict[str, int] | None = None,
+    max_scan_rows: int = 500_000,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, list[dict[str, Any]]]]:
     """
     Empirical Shadow Foreign Key inference engine:
@@ -569,6 +557,9 @@ def infer_foreign_keys(
                     best_match["parent_col"],
                     is_inferred=True,
                     schema=schema,
+                    child_row_count=(row_counts_by_table or {}).get(c_table),
+                    parent_row_count=(row_counts_by_table or {}).get(best_match["parent_table"]),
+                    max_scan_rows=max_scan_rows,
                 )
                 if dangling:
                     dangling_by_table[c_table].append(dangling)
@@ -849,10 +840,15 @@ def calculate_readiness_scores(
                 tscore -= 4
                 total_remediation_hours += warn_w
 
-        # Dangling FK findings
+        # Dangling FK findings (skip non-orphan SKIPPED_LARGE_TABLE / SKIPPED_TIMEOUT states)
         dangling = tdata.get("dangling_fk_findings", [])
-        blocker_counts["referential_integrity_failures"] += len(dangling)
-        for _ in dangling:
+        real_dangling = [
+            d for d in dangling
+            if str(d.get("status", "ORPHANED_RECORDS_DETECTED")) == "ORPHANED_RECORDS_DETECTED"
+        ]
+        blocker_counts["referential_integrity_failures"] += len(real_dangling)
+        for _ in real_dangling:
+            blocker_counts["p1_high"] += 1
             tscore -= 20
             total_remediation_hours += high_w  # 2.0h per dangling FK fix
 
@@ -865,6 +861,12 @@ def calculate_readiness_scores(
                     continue
 
                 sev = str(f.get("severity", "WARN")).upper()
+                if sev == "CRITICAL":
+                    blocker_counts["p0_blockers"] += 1
+                elif sev == "HIGH":
+                    blocker_counts["p1_high"] += 1
+                else:
+                    blocker_counts["p2_cleanup"] += 1
 
                 if cat == "shadow_pii_exposures":
                     blocker_counts["shadow_pii_exposures"] += 1
@@ -1067,6 +1069,168 @@ def check_sequence_lag(
     return findings
 
 
+def check_pg_upgrade_catalog(
+    engine: sa.Engine,
+    schema: str | None = None,
+) -> dict[str, Any]:
+    """
+    Zero-scan PostgreSQL pg_catalog upgrade readiness checks (PG 14 -> 16/17/18).
+    Each query is isolated in its own try/except so restricted roles or older PG
+    versions degrade gracefully without aborting the audit.
+    """
+    result: dict[str, Any] = {
+        "applicable": False,
+        "collation_drift": None,
+        "extensions": [],
+        "logical_replication": {
+            "wal_level": None,
+            "tables_missing_pk_default_replica_identity": [],
+        },
+        "unlogged_tables": [],
+        "int4_sequence_saturation": [],
+    }
+    if engine.dialect.name != "postgresql":
+        return result
+
+    result["applicable"] = True
+
+    # 1. datcollversion / glibc collation drift (PG 15+ has datcollversion; PG 14 may raise UndefinedColumn)
+    try:
+        with engine.connect() as conn:
+            row = conn.execute(
+                sa.text(
+                    "SELECT datname, datcollate, datcollversion, "
+                    "       pg_database_collation_actual_version(oid) AS actual_version "
+                    "FROM pg_database WHERE datname = current_database()"
+                )
+            ).fetchone()
+            if row is not None:
+                recorded = row[2]
+                actual = row[3]
+                drifted = bool(recorded and actual and str(recorded) != str(actual))
+                result["collation_drift"] = {
+                    "datcollate": str(row[1]) if row[1] else None,
+                    "recorded_version": str(recorded) if recorded else None,
+                    "actual_version": str(actual) if actual else None,
+                    "drift_detected": drifted,
+                    "status": "DRIFT_DETECTED" if drifted else "OK",
+                }
+    except sa.exc.SQLAlchemyError:
+        # PG 14 does not expose datcollversion; record datcollate only
+        try:
+            with engine.connect() as conn:
+                row = conn.execute(
+                    sa.text("SELECT datcollate FROM pg_database WHERE datname = current_database()")
+                ).fetchone()
+                result["collation_drift"] = {
+                    "datcollate": str(row[0]) if row and row[0] else None,
+                    "recorded_version": None,
+                    "actual_version": None,
+                    "drift_detected": False,
+                    "status": "UNAVAILABLE_ON_PG14",
+                }
+        except sa.exc.SQLAlchemyError:
+            pass
+
+    # 2. Installed pg_extension inventory
+    try:
+        with engine.connect() as conn:
+            ext_rows = conn.execute(
+                sa.text(
+                    "SELECT extname, extversion FROM pg_extension "
+                    "WHERE extname != 'plpgsql' ORDER BY extname"
+                )
+            ).fetchall()
+            result["extensions"] = [
+                {"name": str(r[0]), "version": str(r[1])} for r in ext_rows
+            ]
+    except sa.exc.SQLAlchemyError:
+        pass
+
+    # 3. Logical replication readiness: SHOW wal_level + relreplident='d' on tables missing PKs
+    try:
+        with engine.connect() as conn:
+            wal_level = conn.execute(sa.text("SHOW wal_level")).scalar()
+            result["logical_replication"]["wal_level"] = str(wal_level) if wal_level else None
+    except sa.exc.SQLAlchemyError:
+        pass
+
+    try:
+        with engine.connect() as conn:
+            repl_rows = conn.execute(
+                sa.text(
+                    "SELECT c.relname, c.relreplident "
+                    "FROM pg_class c "
+                    "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    "WHERE c.relkind = 'r' "
+                    "  AND n.nspname = COALESCE(:schema, current_schema()) "
+                    "  AND c.relreplident = 'd' "
+                    "  AND NOT EXISTS ("
+                    "      SELECT 1 FROM pg_constraint con "
+                    "      WHERE con.conrelid = c.oid AND con.contype = 'p'"
+                    "  ) "
+                    "ORDER BY c.relname"
+                ),
+                {"schema": schema},
+            ).fetchall()
+            result["logical_replication"]["tables_missing_pk_default_replica_identity"] = [
+                str(r[0]) for r in repl_rows
+            ]
+    except sa.exc.SQLAlchemyError:
+        pass
+
+    # 4. UNLOGGED tables (pg_class WHERE relpersistence = 'u')
+    try:
+        with engine.connect() as conn:
+            unlogged_rows = conn.execute(
+                sa.text(
+                    "SELECT c.relname "
+                    "FROM pg_class c "
+                    "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    "WHERE c.relkind IN ('r', 'p') "
+                    "  AND c.relpersistence = 'u' "
+                    "  AND n.nspname = COALESCE(:schema, current_schema()) "
+                    "ORDER BY c.relname"
+                ),
+                {"schema": schema},
+            ).fetchall()
+            result["unlogged_tables"] = [str(r[0]) for r in unlogged_rows]
+    except sa.exc.SQLAlchemyError:
+        pass
+
+    # 5. INT4 sequence saturation (pg_sequences where data_type = 'integer' and last_value > 70% of 2147483647)
+    int4_max = 2_147_483_647
+    int4_threshold = int(int4_max * 0.70)
+    try:
+        with engine.connect() as conn:
+            sat_rows = conn.execute(
+                sa.text(
+                    "SELECT schemaname, sequencename, last_value "
+                    "FROM pg_sequences "
+                    "WHERE data_type = 'integer' "
+                    "  AND schemaname = COALESCE(:schema, current_schema()) "
+                    "  AND last_value IS NOT NULL "
+                    "  AND last_value > :threshold "
+                    "ORDER BY last_value DESC"
+                ),
+                {"schema": schema, "threshold": int4_threshold},
+            ).fetchall()
+            for r in sat_rows:
+                last_val = int(r[2])
+                pct = round((last_val / int4_max) * 100.0, 2)
+                result["int4_sequence_saturation"].append({
+                    "sequence": f"{r[0]}.{r[1]}",
+                    "last_value": last_val,
+                    "max_value": int4_max,
+                    "pct_used": pct,
+                    "severity": "CRITICAL" if pct >= 90.0 else "HIGH",
+                })
+    except sa.exc.SQLAlchemyError:
+        pass
+
+    return result
+
+
 def run_profile(
     db_url: str,
     out_path: str = "profile.json",
@@ -1136,6 +1300,8 @@ def run_profile(
             rules,
             inspector=inspector,
             schema=schema,
+            row_counts_by_table=row_counts_by_table,
+            max_scan_rows=max_scan_rows,
         )
 
         # Build Dependency Topology
@@ -1239,9 +1405,17 @@ def run_profile(
                         r_cols[0],
                         is_inferred=False,
                         schema=schema,
+                        child_row_count=row_counts_by_table.get(t),
+                        parent_row_count=row_counts_by_table.get(r_table),
+                        max_scan_rows=max_scan_rows,
                     )
                     orphan_count = dang["orphan_row_count"] if dang else 0
                     distinct_orphans = dang["distinct_orphan_keys"] if dang else 0
+                    edge_status = (
+                        dang.get("status", "ORPHANED_RECORDS_DETECTED")
+                        if dang
+                        else "HEALTHY"
+                    )
                     diag_sql = (
                         dang["diagnostic_sql"]
                         if dang
@@ -1263,7 +1437,7 @@ def run_profile(
                         "confidence": 1.0,
                         "orphan_row_count": orphan_count,
                         "distinct_orphan_keys": distinct_orphans,
-                        "status": "HEALTHY" if orphan_count == 0 else "ORPHANED_RECORDS_DETECTED",
+                        "status": edge_status,
                         "diagnostic_sql": diag_sql,
                     })
 
@@ -1285,6 +1459,11 @@ def run_profile(
                 )
                 orphan_count = matched_dang["orphan_row_count"] if matched_dang else 0
                 distinct_orphans = matched_dang["distinct_orphan_keys"] if matched_dang else 0
+                edge_status = (
+                    matched_dang.get("status", "ORPHANED_RECORDS_DETECTED")
+                    if matched_dang
+                    else "HEALTHY"
+                )
                 diag_sql = (
                     matched_dang["diagnostic_sql"]
                     if matched_dang
@@ -1304,7 +1483,7 @@ def run_profile(
                     "confidence": conf,
                     "orphan_row_count": orphan_count,
                     "distinct_orphan_keys": distinct_orphans,
-                    "status": "HEALTHY" if orphan_count == 0 else "ORPHANED_RECORDS_DETECTED",
+                    "status": edge_status,
                     "diagnostic_sql": diag_sql,
                 })
 
@@ -1336,6 +1515,9 @@ def run_profile(
             engine, table_names, columns_meta_by_table, schema=schema
         )
 
+        # Pure pg_catalog PG 14 -> 17/18 upgrade checks (zero table scans)
+        pg_upgrade_checks = check_pg_upgrade_catalog(engine, schema=schema)
+
         # Calculate overall scores and remediation efforts
         overall_score, readiness_grade, est_hours, blocker_counts = calculate_readiness_scores(
             tables_profile, bool(cycles), rules, sequence_lag_findings=sequence_lag_findings
@@ -1344,7 +1526,7 @@ def run_profile(
 
         profile_data = {
             "metadata": {
-                "schemafirst_version": "2.3.2",
+                "schemafirst_version": "2.3.3",
                 "generated_at": datetime.now(timezone.utc).isoformat(),
                 "source_redacted_url": redacted_url,
                 "dialect": dialect_name,
@@ -1366,6 +1548,7 @@ def run_profile(
                 "sequence_lag_count": len(sequence_lag_findings),
             },
             "sequence_lag_findings": sequence_lag_findings,
+            "pg_upgrade_checks": pg_upgrade_checks,
             "topology": {
                 "load_order": load_order,
                 "fk_cycle_warning": cycles,

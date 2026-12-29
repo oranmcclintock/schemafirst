@@ -26,7 +26,7 @@ def print_cli_summary(profile: dict, html_report_path: str, dbt_dir: str):
     b_counts = exec_sum.get("blocker_counts", {})
 
     print("\n" + "=" * 76)
-    print(" SCHEMAFIRST MIGRATION READINESS AUDIT COMPLETE (v2.3.2)")
+    print(" SCHEMAFIRST MIGRATION READINESS AUDIT COMPLETE (v2.3.3)")
     print("=" * 76)
     print(f" Source Target:        {meta.get('source_redacted_url')}")
     print(f" Overall Readiness:    {exec_sum.get('overall_readiness_score')}/100")
@@ -43,6 +43,20 @@ def print_cli_summary(profile: dict, html_report_path: str, dbt_dir: str):
     print(f"   [2] Referential Integrity:      {b_counts.get('referential_integrity_failures', 0)}")
     print(f"   [3] Data Hygiene:               {b_counts.get('semantic_data_rot', 0)}")
     print(f"   [4] Personal Data Matches:      {b_counts.get('shadow_pii_exposures', 0)}")
+    pg_checks = profile.get("pg_upgrade_checks") or {}
+    if pg_checks.get("applicable"):
+        lr = pg_checks.get("logical_replication") or {}
+        coll = pg_checks.get("collation_drift") or {}
+        print("-" * 76)
+        print(" PostgreSQL Upgrade Catalog Checks (zero table scans):")
+        print(f"   * Collation Status:             {coll.get('status', 'UNAVAILABLE')}")
+        print(f"   * Installed Extensions:         {len(pg_checks.get('extensions') or [])}")
+        print(
+            f"   * Logical Replication:          wal_level={lr.get('wal_level') or 'unknown'}, "
+            f"{len(lr.get('tables_missing_pk_default_replica_identity') or [])} table(s) missing PK w/ default replica identity"
+        )
+        print(f"   * UNLOGGED Tables:              {len(pg_checks.get('unlogged_tables') or [])}")
+        print(f"   * INT4 Sequences >70% Full:     {len(pg_checks.get('int4_sequence_saturation') or [])}")
     print("-" * 76)
     print(" Generated Artifacts:")
     print(f"   * Executive HTML Dossier:       {html_report_path}")
@@ -136,7 +150,7 @@ def main():
     parser.add_argument(
         "--version",
         action="version",
-        version="%(prog)s 2.3.2",
+        version="%(prog)s 2.3.3",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 

@@ -218,6 +218,7 @@ def generate_dossier(
         topology=profile.get("topology", {}),
         tables=profile.get("tables", {}),
         sequence_lag_findings=profile.get("sequence_lag_findings", []),
+        pg_upgrade_checks=profile.get("pg_upgrade_checks", {}),
         dbt_models=dbt_models,
         branding=resolved_branding,
         canonical_url=validated_canonical_url,

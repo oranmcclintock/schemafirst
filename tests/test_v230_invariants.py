@@ -150,18 +150,27 @@ def test_postgres_money_column_casts_text_before_regexp_or_to_numeric():
 
 
 def test_postgres_negative_unsigned_text_col_casts_before_comparison():
-    compiled, _, _ = codegen.compile_column_sql(
-        "qty_text",
+    from jinja2 import Environment, FileSystemLoader
+
+    env = Environment(loader=FileSystemLoader("templates"), autoescape=False)
+    stg_sql = codegen.generate_dbt_staging_sql(
+        "t",
         {
-            "flaws": [{"flaw_id": "negative_unsigned_field"}],
-            "type": "TEXT",
+            "columns": {
+                "qty_text": {
+                    "flaws": [{"flaw_id": "negative_unsigned_field"}],
+                    "declared_type": "TEXT",
+                }
+            }
         },
+        env,
         dialect="postgresql",
     )
-    assert '"qty_text" < 0' not in compiled, (
-        f"TEXT column must be cast to numeric before '< 0' on PostgreSQL: {compiled}"
+    assert '"qty_text" < 0' not in stg_sql, (
+        f"TEXT column must be cast to numeric before '< 0' on PostgreSQL: {stg_sql}"
     )
-    assert "< 0" in compiled
+    assert "AS NUMERIC) < 0" in stg_sql
+    assert '"qty_text_is_negative"' in stg_sql
 
 
 def test_postgres_live_runtime_execution(tmp_path: Path):
@@ -453,4 +462,4 @@ def test_reportgen_default_branding_and_pyproject_version():
 
     repo_root = Path(__file__).resolve().parent.parent
     pyproject_text = (repo_root / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'version = "2.3.2"' in pyproject_text
+    assert 'version = "2.3.3"' in pyproject_text

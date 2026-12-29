@@ -131,7 +131,7 @@ def test_full_pipeline_end_to_end(tmp_path):
     with open(stg_rent_ledger_path, encoding="utf-8") as rf:
         rent_ledger_sql = rf.read()
     assert "REGEXP_REPLACE(CAST(" not in rent_ledger_sql
-    assert 'CASE WHEN "arrears_months" < 0 THEN NULL ELSE "arrears_months" END' in rent_ledger_sql
+    assert 'CASE WHEN "arrears_months" < 0 THEN TRUE ELSE FALSE END AS "arrears_months_is_negative"' in rent_ledger_sql
 
     # v2.1: Clean Reference Table Score
     assert profile_data["tables"]["staff"]["table_readiness_score"] == 100, "staff table must score 100/100"
