@@ -39,6 +39,14 @@ def test_wired_max_scan_rows_preserves_skipped_large_table_and_no_penalty(tmp_pa
     assert profile["executive_summary"]["blocker_counts"]["referential_integrity_failures"] == 0
     assert profile["tables"]["children"]["table_readiness_score"] == 100
 
+    # Must also render HTML dossier without TypeError on orphan_row_count=None
+    import reportgen
+
+    html_out = tmp_path / "report.html"
+    reportgen.generate_dossier(profile, str(html_out))
+    html = html_out.read_text(encoding="utf-8")
+    assert "SKIPPED_LARGE_TABLE" in html
+
 
 def test_non_destructive_dbt_codegen_preserves_dates_negatives_and_nhs():
     env = Environment(loader=FileSystemLoader("templates"), autoescape=False)

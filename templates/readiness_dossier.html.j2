@@ -416,6 +416,11 @@
                   <span class="status-dot dot-GREEN" aria-hidden="true"></span>
                   OK
                 </span>
+                {% elif edge.status in ('SKIPPED_LARGE_TABLE', 'SKIPPED_TIMEOUT') %}
+                <span class="status-badge">
+                  <span class="status-dot dot-AMBER" aria-hidden="true"></span>
+                  {{ edge.status }}
+                </span>
                 {% else %}
                 <span class="status-badge">
                   <span class="status-dot dot-RED" aria-hidden="true"></span>
@@ -424,14 +429,18 @@
                 {% endif %}
               </td>
               <td class="num-cell">
-                {% if edge.orphan_row_count > 0 %}
+                {% if edge.orphan_row_count is none %}
+                <span class="muted">skipped</span>
+                {% elif edge.orphan_row_count > 0 %}
                 <span class="num-bad">{{ edge.orphan_row_count }}</span>
                 {% else %}
                 <span class="num-ok">0</span>
                 {% endif %}
               </td>
               <td class="num-cell">
-                {% if edge.distinct_orphan_keys is defined and edge.distinct_orphan_keys > 0 %}
+                {% if edge.distinct_orphan_keys is not defined or edge.distinct_orphan_keys is none %}
+                <span class="muted">skipped</span>
+                {% elif edge.distinct_orphan_keys > 0 %}
                 <span class="num-bad">{{ edge.distinct_orphan_keys }}</span>
                 {% else %}
                 <span class="num-ok">0</span>
