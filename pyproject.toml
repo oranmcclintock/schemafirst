@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "schemafirst"
+name = "schemafirst-cli"
 version = "2.3.2"
 description = "SchemaFirst: Read-only schema auditor, shadow FK inference, and dbt compiler"
 authors = [{ name = "Oran McClintock" }]

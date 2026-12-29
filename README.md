@@ -20,11 +20,11 @@ PostgreSQL 14-18 / SQLite (default_transaction_read_only=on, statement_timeout)
 
 ```bash
 # Run without cloning (requires uv or pipx)
-uvx --from "git+https://github.com/oranmcclintock/schemafirst.git[postgres]" schemafirst seed-demo --out /tmp/demo.db
-uvx --from "git+https://github.com/oranmcclintock/schemafirst.git[postgres]" schemafirst audit --db sqlite:////tmp/demo.db --out-dir ./audit_out
+uvx --from "schemafirst-cli[postgres]" schemafirst seed-demo --out /tmp/demo.db
+uvx --from "schemafirst-cli[postgres]" schemafirst audit --db sqlite:////tmp/demo.db --out-dir ./audit_out
 
 # Or install globally with pipx / pip
-pipx install "git+https://github.com/oranmcclintock/schemafirst.git[postgres]"
+pipx install "schemafirst-cli[postgres]"
 ```
 
 ![SchemaFirst CLI demo](assets/demo.gif)
@@ -57,13 +57,13 @@ Requires Python 3.10 or newer.
 Install the base package for SQLite:
 
 ```bash
-pip install .
+pip install schemafirst-cli
 ```
 
 Install with the PostgreSQL driver (`psycopg`):
 
 ```bash
-pip install ".[postgres]"
+pip install "schemafirst-cli[postgres]"
 ```
 
 ## Quickstart
