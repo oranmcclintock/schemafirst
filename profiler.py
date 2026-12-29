@@ -1494,13 +1494,13 @@ def run_profile(
                 t, declared_pk, col_profiles, dialect=dialect_name, rules=rules
             )
 
-            row_count_est = row_counts_by_table.get(t, len(sample_rows_list))
+            row_count_est = row_counts_by_table.get(t)
             rows_sampled = len(sample_rows_list)
             tables_profile[t] = {
                 "row_count_estimate": row_count_est,
                 "row_sample_size": rows_sampled,
                 "rows_sampled": rows_sampled,
-                "is_sampled": row_count_est > rows_sampled,
+                "is_sampled": bool(row_count_est is not None and row_count_est > rows_sampled),
                 "table_readiness_score": 100,  # calculated below
                 "declared_pk": declared_pk,
                 "dms_blockers": dms_blockers,
@@ -1526,7 +1526,7 @@ def run_profile(
 
         profile_data = {
             "metadata": {
-                "schemafirst_version": "2.3.3",
+                "schemafirst_version": "2.3.4",
                 "generated_at": datetime.now(timezone.utc).isoformat(),
                 "source_redacted_url": redacted_url,
                 "dialect": dialect_name,

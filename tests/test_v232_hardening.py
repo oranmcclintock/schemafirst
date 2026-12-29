@@ -154,3 +154,19 @@ def test_pg_upgrade_catalog_checks_mocked_postgres_and_sqlite(tmp_path):
     assert pg_res["unlogged_tables"] == ["scratch_cache"]
     assert len(pg_res["int4_sequence_saturation"]) == 1
     assert pg_res["int4_sequence_saturation"][0]["pct_used"] > 80.0
+
+
+def test_run_profile_handles_none_row_count_estimate(tmp_path, monkeypatch):
+    """Un-analyzed PostgreSQL tables return row_count_estimate=None (reltuples=-1) and must not crash."""
+    db_path = tmp_path / "unanalyzed.db"
+    conn = sqlite3.connect(db_path)
+    conn.execute("CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT)")
+    conn.execute("INSERT INTO items VALUES (1, 'a')")
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(profiler, "get_table_row_count", lambda *args, **kwargs: None)
+    profile = profiler.run_profile(f"sqlite:///{db_path}", out_path=None)
+    assert profile["tables"]["items"]["row_count_estimate"] is None
+    assert profile["tables"]["items"]["is_sampled"] is False
+
