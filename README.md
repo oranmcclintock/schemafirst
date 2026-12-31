@@ -29,9 +29,9 @@ pipx install "schemafirst-cli[postgres]"
 
 ![SchemaFirst CLI demo](assets/demo.gif)
 
-![SchemaFirst offline HTML report preview](assets/report-preview.png)
+![SchemaFirst v2.3.4 offline HTML report preview (Canvas LMS, 227 tables, PostgreSQL)](assets/report-preview.png)
 
-Live CI-generated reports: [https://oranmcclintock.github.io/schemafirst/](https://oranmcclintock.github.io/schemafirst/) | Generated dbt & diagnostic SQL: [`demo_dossier/generated_dbt/`](demo_dossier/generated_dbt/)
+Live CI-generated reports: [All 18 schemas](https://oranmcclintock.github.io/schemafirst/) | [Canvas LMS (227t, PG)](https://oranmcclintock.github.io/schemafirst/dossiers/canvas_lms.html) | [Odoo ERP (168t, PG)](https://oranmcclintock.github.io/schemafirst/dossiers/odoo_erp.html) | Generated dbt & diagnostic SQL: [`demo_dossier/generated_dbt/`](demo_dossier/generated_dbt/)
 
 ### Upgrading off PostgreSQL 14 before Extended Support surcharges? (Azure Feb 1 / AWS Mar 1)
 
